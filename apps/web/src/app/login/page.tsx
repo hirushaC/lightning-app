@@ -9,6 +9,7 @@ import { keys } from '@/lib/queries';
 import { Bolt } from '@/components/bolt';
 import { LightningProvider, useLightning } from '@/components/lightning';
 import { GoogleSignIn, useSignInConfig } from '@/components/google-signin';
+import { LegalLinks } from '@/components/legal';
 
 type Side = 'runner' | 'organiser';
 
@@ -47,6 +48,7 @@ function Gate() {
           ))}
         </div>
         {side === 'runner' ? <RunnerForm /> : <OrganiserForm />}
+        <LegalLinks className="mt-8 flex justify-center gap-4 text-xs tracking-[0.2em] text-dim" />
         {side === 'organiser' && (
           <Link href="/setup" className="mt-6 inline-block text-xs tracking-[0.2em] underline underline-offset-4">
             owner setup

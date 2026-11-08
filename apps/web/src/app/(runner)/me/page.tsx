@@ -1,13 +1,73 @@
 'use client';
 
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { MyEventDto } from '@lightning/shared';
-import { api } from '@/lib/api';
+import { api, errorMessage } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import { useMe } from '@/lib/queries';
 import { Badge } from '@/components/ui';
 import { GlitchText } from '@/components/glitch';
+
+function MyData() {
+  const router = useRouter();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function download() {
+    setBusy(true);
+    setError(null);
+    try {
+      const data = await api<unknown>('/me/data');
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'my-lightning-data.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!confirm('Delete your account and anonymise your registrations? This cannot be undone.')) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/me', { method: 'DELETE' });
+      qc.clear();
+      router.replace('/login');
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="panel space-y-4">
+      <span className="panel-legend">my data</span>
+      <p className="text-sm leading-relaxed tracking-[0.06em] text-dim">
+        download a copy of everything we hold about you, or delete your account. deleting anonymises your registrations; event
+        totals stay.
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <button className="btn btn-quiet btn-sm" disabled={busy} onClick={download}>
+          download my data
+        </button>
+        <button className="btn btn-danger btn-sm" disabled={busy} onClick={remove}>
+          delete my account
+        </button>
+      </div>
+      {error && <p role="alert" className="text-sm font-medium">{error}</p>}
+    </section>
+  );
+}
 
 export default function RunnerHome() {
   const me = useMe();
@@ -60,6 +120,8 @@ export default function RunnerHome() {
           ))}
         </ul>
       )}
+
+      <MyData />
     </div>
   );
 }

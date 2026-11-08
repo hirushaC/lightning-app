@@ -39,6 +39,7 @@ export default function RunnerEventPage() {
   const key = ['me', 'event', eventId];
   const q = useQuery({ queryKey: key, queryFn: () => api<MyEventDto>(`/me/events/${eventId}`), refetchInterval: 60_000 });
   useLiveRegistration(eventId);
+  const consent = useQuery({ queryKey: ['me', 'consent'], queryFn: () => api<{ consented: boolean; version: string }>('/me/consent') });
   const data = q.data;
   const event = data?.event;
   const checkedIn = !!data?.checkIn;
@@ -203,7 +204,26 @@ export default function RunnerEventPage() {
             <GlitchText text={data.checkInOpen ? 'not in yet' : event.status === 'closed' ? 'closed' : 'not open yet'} trigger={shake} />
           </h2>
 
-          {data.checkInOpen && (
+          {data.checkInOpen && consent.data && !consent.data.consented && (
+            <div className="space-y-4 text-left">
+              <p className="text-sm leading-relaxed tracking-[0.06em]">
+                to check you in we read your location when you tap the button (or when the phone app notices you arrive). organisers of
+                this event can see it. precise coordinates are erased after 90 days. you can ask an organiser to check you in by hand
+                instead. see the <Link href="/privacy" className="underline underline-offset-4">privacy page</Link>.
+              </p>
+              <button
+                className="btn btn-solid"
+                onClick={async () => {
+                  await api('/me/consent', { method: 'POST', body: { version: consent.data!.version } });
+                  await consent.refetch();
+                }}
+              >
+                i agree
+              </button>
+            </div>
+          )}
+
+          {data.checkInOpen && (!consent.data || consent.data.consented) && (
             <>
               <div aria-live="polite">
                 {distance != null ? (

@@ -10,6 +10,7 @@ const TABS = [
   { href: '', label: 'attendance' },
   { href: '/participants', label: 'participants' },
   { href: '/clans', label: 'clans' },
+  { href: '/activity', label: 'activity' },
   { href: '/sheets', label: 'sheets' },
   { href: '/settings', label: 'settings' },
 ];

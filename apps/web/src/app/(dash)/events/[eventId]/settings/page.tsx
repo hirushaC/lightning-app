@@ -47,12 +47,57 @@ export default function SettingsPage() {
         </div>
       </Card>
       <Organizers eventId={eventId} />
+      <PurgeCard eventId={eventId} />
       <Card title="danger zone">
         <Button variant="danger" onClick={remove}>
           delete event
         </Button>
       </Card>
     </div>
+  );
+}
+
+function PurgeCard({ eventId }: { eventId: string }) {
+  const qc = useQueryClient();
+  const event = useEvent(eventId);
+  const [typed, setTyped] = useState('');
+  const [message, setMessage] = useState<string | null>(null);
+  const closed = event.data?.status === 'closed';
+
+  async function purge() {
+    setMessage(null);
+    try {
+      const r = await api<{ anonymised: number }>(`/events/${eventId}/purge-personal-data`, { method: 'POST', body: { confirm: true } });
+      setMessage(`done. ${r.anonymised} people anonymised and location data erased.`);
+      setTyped('');
+      await qc.invalidateQueries({ queryKey: ['event', eventId] });
+    } catch (err) {
+      setMessage(errorMessage(err));
+    }
+  }
+
+  return (
+    <Card title="delete personal data">
+      <p className="mb-4 text-sm leading-relaxed tracking-[0.06em] text-dim">
+        after the event, anonymise everyone registered for it and erase all location data. names, emails and phone numbers cannot be
+        recovered. attendance totals stay. the event must be closed first (set its status to closed).
+      </p>
+      <div className="space-y-4">
+        <Input
+          aria-label="type the event name to confirm"
+          className="keep-case"
+          placeholder={event.data ? `type "${event.data.name}" to confirm` : ''}
+          value={typed}
+          disabled={!closed}
+          onChange={(e) => setTyped(e.target.value)}
+        />
+        <Button variant="danger" disabled={!closed || typed !== event.data?.name} onClick={purge}>
+          delete personal data
+        </Button>
+        {!closed && <p className="text-xs tracking-[0.08em] text-dim">available once the event status is closed.</p>}
+        {message && <p className="notice">{message}</p>}
+      </div>
+    </Card>
   );
 }
 
