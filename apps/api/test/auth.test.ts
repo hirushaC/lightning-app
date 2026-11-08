@@ -148,3 +148,10 @@ describe('password change', () => {
     expect(await login(h, org.email, 'a-brand-new-password')).toBeTruthy();
   });
 });
+
+describe('first-admin bootstrap', () => {
+  it('is closed without BOOTSTRAP_ADMIN_EMAIL', async () => {
+    const res = await h.app.inject({ method: 'GET', url: '/api/v1/auth/bootstrap' });
+    expect(res.json().available).toBe(false);
+  });
+});

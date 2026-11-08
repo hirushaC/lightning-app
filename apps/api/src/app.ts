@@ -5,6 +5,7 @@ import { buildContext, type AppDeps } from './context';
 import { AppError } from './errors';
 import { authenticate } from './http/auth';
 import { authRoutes } from './routes/auth';
+import { bootstrapRoutes } from './routes/bootstrap';
 import { eventRoutes } from './routes/events';
 import { participantRoutes } from './routes/participants';
 import { clanRoutes } from './routes/clans';
@@ -46,6 +47,7 @@ export async function buildApp(deps: AppDeps, opts: { logger?: boolean } = {}): 
   await app.register(
     async (api) => {
       await authRoutes(api, ctx);
+      await bootstrapRoutes(api, ctx);
       await eventRoutes(api, ctx);
       await participantRoutes(api, ctx);
       await clanRoutes(api, ctx);

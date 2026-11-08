@@ -10,7 +10,8 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().default(4000),
   HOST: z.string().default('0.0.0.0'),
   DATABASE_URL: z.string().min(1),
-  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+  /** Optional: when unset, a key is generated inside the database on first start (see secrets.ts). */
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters').optional(),
   WEB_ORIGINS: z.string().default('http://localhost:3000'),
   COOKIE_SECURE: bool,
   GOOGLE_SERVICE_ACCOUNT_JSON: z.string().optional(),
@@ -22,6 +23,7 @@ const envSchema = z.object({
   CHECKIN_MAX_FIX_AGE_SECONDS: z.coerce.number().int().min(10).default(120),
   TRUST_PROXY: bool,
   ALLOW_CONSOLE_MAIL: bool,
+  BOOTSTRAP_ADMIN_EMAIL: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -31,7 +33,10 @@ export interface AppConfig {
   port: number;
   host: string;
   databaseUrl: string;
+  /** Empty until resolved by ensureJwtSecret when JWT_SECRET is not set. */
   jwtSecret: string;
+  /** The only address allowed to create the first admin account through /auth/bootstrap. */
+  bootstrapAdminEmail: string | null;
   webOrigins: string[];
   cookieSecure: boolean;
   googleServiceAccountJson: string | null;
@@ -62,7 +67,8 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     port: e.PORT,
     host: e.HOST,
     databaseUrl: e.DATABASE_URL,
-    jwtSecret: e.JWT_SECRET,
+    jwtSecret: e.JWT_SECRET ?? '',
+    bootstrapAdminEmail: e.BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase() || null,
     webOrigins: e.WEB_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),
     cookieSecure: e.COOKIE_SECURE || e.NODE_ENV === 'production',
     googleServiceAccountJson: e.GOOGLE_SERVICE_ACCOUNT_JSON || null,

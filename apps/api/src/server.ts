@@ -3,6 +3,7 @@ import { buildApp } from './app';
 import { createDb } from './db/client';
 import { runMigrations } from './db/migrate';
 import { createMailer } from './auth/mailer';
+import { ensureJwtSecret } from './secrets';
 import { RealtimeHub } from './services/realtime';
 import { createGoogleSheetsGateway } from './services/sheets/gateway';
 import { SheetsWorker } from './services/sheets/worker';
@@ -12,6 +13,7 @@ async function main() {
   if (process.env.MIGRATE_ON_START !== 'false') await runMigrations(config.databaseUrl);
 
   const { db, pool } = createDb(config.databaseUrl);
+  const resolved = await ensureJwtSecret(db, config);
   const sheets = config.googleServiceAccountJson ? createGoogleSheetsGateway(config.googleServiceAccountJson) : null;
   const logs: string[] = [];
   const mailer = createMailer(config.smtpUrl, config.mailFrom, (m) => (app ? app.log.info(m) : logs.push(m)));
@@ -24,7 +26,7 @@ async function main() {
     error: (o, m) => app?.log.error(o, m),
     info: (m) => app?.log.info(m),
   });
-  app = await buildApp({ config, db, mailer, sheets, realtime });
+  app = await buildApp({ config: resolved, db, mailer, sheets, realtime });
   await realtime.start();
 
   const worker = new SheetsWorker(db, sheets, config.sheetsWorkerIntervalMs, app.log);

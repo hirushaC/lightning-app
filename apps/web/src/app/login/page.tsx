@@ -1,8 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '@/lib/api';
 import { keys } from '@/lib/queries';
 import { Bolt } from '@/components/bolt';
@@ -15,6 +16,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [shake, setShake] = useState(0);
+  const setup = useQuery({ queryKey: ['bootstrap'], queryFn: () => api<{ available: boolean }>('/auth/bootstrap'), retry: false });
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -63,7 +65,13 @@ export default function LoginPage() {
         <p className="mt-7 min-h-5 text-[15px] font-medium tracking-[0.2em]" role="alert">
           {error}
         </p>
-        <p className="mt-6 text-xs tracking-[0.2em] text-dim">participants check in with the lightning app</p>
+        {setup.data?.available ? (
+          <Link href="/setup" className="mt-6 inline-block text-xs tracking-[0.2em] underline underline-offset-4">
+            first time here? set up the owner account
+          </Link>
+        ) : (
+          <p className="mt-6 text-xs tracking-[0.2em] text-dim">participants check in with the lightning app</p>
+        )}
       </form>
 
       <div aria-hidden className="poster-word pointer-events-none absolute -bottom-[0.18em] left-1/2 -translate-x-1/2 text-[34vw] opacity-90 sm:text-[22vw]">

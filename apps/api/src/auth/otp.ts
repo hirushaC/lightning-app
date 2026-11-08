@@ -25,10 +25,13 @@ export class OtpService {
    * (imported from the Google Form) or that belong to an existing user. The response never
    * reveals whether the address is known.
    */
-  async request(email: string): Promise<{ devCode?: string }> {
+  async request(email: string, opts: { allowUnknown?: boolean } = {}): Promise<{ devCode?: string }> {
     const known =
-      (await this.db.query.participants.findFirst({ where: eq(participants.email, email), columns: { id: true } })) ??
-      (await this.db.query.users.findFirst({ where: eq(users.email, email), columns: { id: true } }));
+      opts.allowUnknown ||
+      !!(
+        (await this.db.query.participants.findFirst({ where: eq(participants.email, email), columns: { id: true } })) ??
+        (await this.db.query.users.findFirst({ where: eq(users.email, email), columns: { id: true } }))
+      );
     if (!known) return {};
 
     const recent = await this.db.query.otpCodes.findFirst({
@@ -50,8 +53,8 @@ export class OtpService {
     return this.config.devOtpEcho ? { devCode: code } : {};
   }
 
-  /** Verifies a code and returns the (possibly newly created) participant user. */
-  async verify(email: string, code: string) {
+  /** Checks and consumes a code. Wrong guesses count towards a lockout. */
+  async consume(email: string, code: string): Promise<void> {
     const row = await this.db.query.otpCodes.findFirst({
       where: and(eq(otpCodes.email, email), isNull(otpCodes.consumedAt), gt(otpCodes.expiresAt, new Date())),
       orderBy: desc(otpCodes.createdAt),
@@ -68,7 +71,11 @@ export class OtpService {
       .where(and(eq(otpCodes.id, row.id), isNull(otpCodes.consumedAt)))
       .returning({ id: otpCodes.id });
     if (consumed.length === 0) throw unauthorized('Invalid or expired code');
+  }
 
+  /** Verifies a code and returns the (possibly newly created) participant user. */
+  async verify(email: string, code: string) {
+    await this.consume(email, code);
     const existing = await this.db.query.users.findFirst({ where: eq(users.email, email) });
     if (existing) return existing;
     const reg = await this.db.query.participants.findFirst({ where: eq(participants.email, email) });

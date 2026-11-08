@@ -20,5 +20,6 @@ export interface AppContext extends AppDeps {
 }
 
 export function buildContext(deps: AppDeps): AppContext {
+  if (!deps.config.jwtSecret) throw new Error('No token signing key: set JWT_SECRET or call ensureJwtSecret first');
   return { ...deps, tokens: new TokenService(deps.db, deps.config), otp: new OtpService(deps.db, deps.config, deps.mailer) };
 }

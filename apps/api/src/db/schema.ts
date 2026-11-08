@@ -248,3 +248,10 @@ export const sheetConfigs = pgTable('sheet_configs', {
   lastExportError: text('last_export_error'),
   updatedAt: tz('updated_at').notNull().defaultNow(),
 });
+
+/** Server-generated settings, e.g. the token signing key when JWT_SECRET is not provided. */
+export const appSettings = pgTable('app_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  createdAt: createdAt(),
+});

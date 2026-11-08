@@ -9,6 +9,7 @@ import type { FastifyInstance } from 'fastify';
 import type { LiveEventMessage } from '@lightning/shared';
 import { buildApp } from './app';
 import { createMailer } from './auth/mailer';
+import { ensureJwtSecret } from './secrets';
 import { loadConfig, type AppConfig } from './config';
 import { createDb, type Db } from './db/client';
 import { pgConfig } from './db/connection';
@@ -28,8 +29,8 @@ interface Runtime {
 let runtime: Promise<Runtime> | null = null;
 
 async function init(): Promise<Runtime> {
-  const config = loadConfig();
-  const { db, pool } = createDb(config.databaseUrl, { max: Number(process.env.DATABASE_POOL_MAX ?? 3), idleTimeoutMillis: 5_000 });
+  const { db, pool } = createDb(process.env.DATABASE_URL!, { max: Number(process.env.DATABASE_POOL_MAX ?? 3), idleTimeoutMillis: 5_000 });
+  const config = await ensureJwtSecret(db, loadConfig());
   const sheets = config.googleServiceAccountJson ? createGoogleSheetsGateway(config.googleServiceAccountJson) : null;
   if (config.env === 'production' && !config.smtpUrl && !config.allowConsoleMail) {
     throw new Error('SMTP_URL is required in production (or set ALLOW_CONSOLE_MAIL=true to log codes)');
@@ -58,7 +59,14 @@ export interface HandleOptions {
   waitUntil?: (task: Promise<unknown>) => void;
 }
 
+const notConfigured = () =>
+  Response.json(
+    { error: { code: 'not_configured', message: 'The server has no database yet. Set DATABASE_URL in the hosting environment.' } },
+    { status: 503 },
+  );
+
 export async function handleApiRequest(req: Request, opts: HandleOptions = {}): Promise<Response> {
+  if (!process.env.DATABASE_URL) return notConfigured();
   const rt = await getRuntime();
   const url = new URL(req.url);
   const headers: Record<string, string> = {};
@@ -103,9 +111,12 @@ export async function handleApiRequest(req: Request, opts: HandleOptions = {}): 
 
 /** Scheduled Sheets export/import. Vercel Cron sends `Authorization: Bearer $CRON_SECRET`. */
 export async function handleCron(req: Request): Promise<Response> {
+  if (!process.env.DATABASE_URL) return notConfigured();
   const secret = process.env.CRON_SECRET;
-  if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) return new Response('Unauthorized', { status: 401 });
+  if (secret && req.headers.get('authorization') !== `Bearer ${secret}`) return new Response('Unauthorized', { status: 401 });
   const rt = await getRuntime();
+  // Without CRON_SECRET the endpoint is public but harmless: it only runs due sync work, at most once a minute.
+  if (!secret && Date.now() - rt.lastTick < TICK_EVERY_MS) return Response.json({ ok: true, skipped: true });
   await rt.worker.tick();
   rt.lastTick = Date.now();
   return Response.json({ ok: true });
