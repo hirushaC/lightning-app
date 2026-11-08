@@ -17,6 +17,9 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
-    ]
+    ],
+    "overrides": {
+      "light-my-request": "6.6.0"
+    }
   }
 }
