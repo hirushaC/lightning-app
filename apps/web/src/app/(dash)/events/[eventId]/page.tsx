@@ -6,6 +6,7 @@ import { useCountUp } from '@/components/glitch';
 import { fmtTime } from '@/lib/format';
 import { useAttempts, useEvent, useStats } from '@/lib/queries';
 import { Badge, Card, Stat } from '@/components/ui';
+import { VenueCode } from '@/components/venue-code';
 
 const OUTCOME_LABEL: Record<string, string> = {
   checked_in: 'checked in',
@@ -91,7 +92,7 @@ export default function AttendancePage() {
                 <div className="min-w-0">
                   <div className="keep-case truncate text-[17px] font-medium">{r.fullName}</div>
                   <div className="text-xs tracking-[0.12em] text-dim">
-                    {fmtTime(r.checkedInAt)} · {r.method === 'organizer' ? 'manual' : 'proximity'}
+                    {fmtTime(r.checkedInAt)} · {r.method === 'organizer' ? 'manual' : r.method === 'qr' ? 'venue code' : 'proximity'}
                   </div>
                 </div>
                 {r.clan ? <Badge color={r.clan.color}>{r.clan.name}</Badge> : <Badge>no clan</Badge>}
@@ -100,6 +101,8 @@ export default function AttendancePage() {
           </ul>
         </Card>
       </div>
+
+      <VenueCode eventId={eventId} />
 
       <Card title="proximity attempts">
         <p className="mb-4 text-xs leading-relaxed tracking-[0.06em] text-dim">

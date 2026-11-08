@@ -19,9 +19,12 @@ export interface EventFormValues {
   status: EventDto['status'];
   clanStrategy: EventDto['clanStrategy'];
   timezone: string;
+  allowWebCheckin: boolean;
 }
 
-function defaults(event?: EventDto): Record<keyof EventFormValues, string> {
+type TextKeys = Exclude<keyof EventFormValues, 'allowWebCheckin'>;
+
+function defaults(event?: EventDto): Record<TextKeys, string> {
   const now = Date.now();
   return {
     name: event?.name ?? '',
@@ -51,7 +54,8 @@ export function EventForm({
 }) {
   const [v, setV] = useState(() => defaults(event));
   const [busy, setBusy] = useState(false);
-  const set = (k: keyof EventFormValues) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+  const [allowWeb, setAllowWeb] = useState(event?.allowWebCheckin ?? true);
+  const set = (k: TextKeys) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setV((prev) => ({ ...prev, [k]: e.target.value }));
 
   function useMyLocation() {
@@ -85,6 +89,7 @@ export function EventForm({
         status: v.status as EventFormValues['status'],
         clanStrategy: v.clanStrategy as EventFormValues['clanStrategy'],
         timezone: v.timezone,
+        allowWebCheckin: allowWeb,
       });
     } finally {
       setBusy(false);
@@ -154,6 +159,16 @@ export function EventForm({
           ))}
         </Select>
       </Field>
+      <label className="flex items-start gap-3 sm:col-span-2">
+        <input type="checkbox" className="mt-1 size-5 accent-[var(--color-fg)]" checked={allowWeb} onChange={(e) => setAllowWeb(e.target.checked)} />
+        <span>
+          <span className="label block">allow check-in from the web</span>
+          <span className="block text-xs leading-relaxed tracking-[0.06em] text-dim">
+            browser locations can be faked, so web check-ins are flagged for you to review. switch this off to accept only the
+            phone app and the venue code.
+          </span>
+        </span>
+      </label>
       {radius > 0 && accuracy > 0 && radius < 30 && (
         <p className="notice text-xs sm:col-span-2">
           A {radius} m radius is at the edge of what phone GPS can resolve, especially indoors. Expect some participants to

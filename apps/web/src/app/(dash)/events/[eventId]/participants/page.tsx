@@ -9,6 +9,14 @@ import { fmtDateTime } from '@/lib/format';
 import { useClans, useEvent, useParticipants } from '@/lib/queries';
 import { Badge, Button, ErrorText, Field, Input, Select } from '@/components/ui';
 
+const FLAG_LABEL: Record<string, string> = {
+  web: 'checked in from a browser',
+  same_coords: 'same exact spot as someone else',
+  exact_venue: 'exactly on the venue point',
+  accuracy_zero: 'reported zero accuracy',
+  impossible_speed: 'moved impossibly fast since the last attempt',
+};
+
 export default function ParticipantsPage() {
   const { eventId } = useParams<{ eventId: string }>();
   const qc = useQueryClient();
@@ -79,6 +87,16 @@ export default function ParticipantsPage() {
                   </Badge>
                 ) : (
                   <Badge>not here yet</Badge>
+                )}
+                {p.checkIn && p.checkIn.reviewFlags.length > 0 && !p.checkIn.reviewedAt && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    title={p.checkIn.reviewFlags.map((f) => FLAG_LABEL[f] ?? f).join(', ')}
+                    onClick={() => run(() => api(`/events/${eventId}/participants/${p.id}/check-in/review`, { method: 'POST' }))}
+                  >
+                    review · mark ok
+                  </Button>
                 )}
                 <Select
                   aria-label="clan"

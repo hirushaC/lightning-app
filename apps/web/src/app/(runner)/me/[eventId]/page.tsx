@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { distanceMeters, type CheckInResultDto, type ClanRefDto, type MyEventDto } from '@lightning/shared';
@@ -75,6 +75,27 @@ export default function RunnerEventPage() {
     });
     return () => navigator.geolocation.clearWatch(id);
   }, [perm, checkedIn, event, setFix]);
+
+  // Opening the venue QR link (/me/<event>?code=...) checks the runner in with no location needed.
+  const code = useSearchParams().get('code');
+  const qrTried = useRef<string | null>(null);
+  useEffect(() => {
+    if (!code || !event || checkedIn || qrTried.current === code) return;
+    qrTried.current = code;
+    setBusy(true);
+    api<CheckInResultDto>(`/me/events/${event.id}/check-in/qr`, { method: 'POST', body: { token: code } })
+      .then(async (r) => {
+        if (r.outcome === 'checked_in' || r.outcome === 'already_checked_in') {
+          strike({ intensity: 1.2, x: 0.5, depth: 0.5 });
+          setCelebrate((n) => n + 1);
+          await qc.invalidateQueries({ queryKey: ['me'] });
+        } else {
+          setResult({ text: r.message, ok: false });
+        }
+      })
+      .catch((err) => setResult({ text: errorMessage(err), ok: false }))
+      .finally(() => setBusy(false));
+  }, [code, event, checkedIn, qc, strike]);
 
   const checkIn = useCallback(async () => {
     if (!event) return;
@@ -206,6 +227,9 @@ export default function RunnerEventPage() {
               <button key={shake} className={`btn btn-solid ${shake ? 'shake' : ''}`} disabled={busy} onClick={checkIn}>
                 {busy ? 'locating…' : 'check me in'}
               </button>
+              <p className="text-xs leading-relaxed tracking-[0.08em] text-dim">
+                no gps or a weak signal? scan the code on the organiser's screen at the venue with your phone camera.
+              </p>
               {perm === 'denied' && (
                 <p className="text-sm tracking-[0.06em]">location is blocked for this site. allow it in your browser settings.</p>
               )}
