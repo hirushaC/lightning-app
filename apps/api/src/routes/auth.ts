@@ -1,8 +1,9 @@
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
 import { changePasswordSchema, loginSchema, otpRequestSchema, otpVerifySchema, refreshSchema, type AuthTokensDto } from '@lightning/shared';
 import type { AppContext } from '../context';
-import { refreshTokens, users } from '../db/schema';
+import { participants, refreshTokens, users } from '../db/schema';
 import { AppError, unauthorized } from '../errors';
 import { hashPassword, verifyPassword } from '../auth/crypto';
 import { toUserDto } from '../auth/tokens';
@@ -15,6 +16,8 @@ import {
 } from '../http/auth';
 import { parse } from '../http/validate';
 import { ipLimit, tooManyRequests } from '../services/ratelimit';
+
+const googleSignInSchema = z.object({ credential: z.string().min(20).max(4000) });
 
 export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
   const authLimit = (name: string, max: number) => ({ preHandler: ipLimit(ctx.limiter, name, max, 60) });
@@ -74,6 +77,33 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
       throw err;
     }
     await ctx.otpLockout.clear(email);
+    return respondWithSession(req, reply, await ctx.tokens.issuePair(user, req.headers['user-agent'] ?? null));
+  });
+
+  /** Public sign-in settings the browser needs before it can show the Google button. */
+  app.get('/auth/config', async () => ({
+    googleClientId: ctx.config.googleClientId,
+    // Email codes only work once real email delivery (or the demo domain) is configured.
+    emailCodes: !!ctx.config.smtpUrl || !!ctx.config.demoEmailDomain || ctx.config.devOtpEcho,
+  }));
+
+  /**
+   * Google sign-in for runners and organisers. Google proves the email address; we then sign in
+   * the organiser account with that email, or the runner registered with it.
+   */
+  app.post('/auth/google', authLimit('google', 20), async (req, reply) => {
+    if (!ctx.google) throw new AppError(503, 'google_not_configured', 'Google sign-in is not set up yet');
+    const { credential } = parse(googleSignInSchema, req.body);
+    const identity = await ctx.google(credential);
+
+    let user = await ctx.db.query.users.findFirst({ where: eq(users.email, identity.email) });
+    if (!user || (user.role !== 'organizer' && user.role !== 'admin')) {
+      const registered = await ctx.db.query.participants.findFirst({ where: eq(participants.email, identity.email), columns: { id: true } });
+      if (!registered && !user) {
+        throw new AppError(403, 'not_registered', `${identity.email} is not registered for any event. Use the email you gave on the registration form.`);
+      }
+      user = await ctx.otp.userForVerifiedEmail(identity.email);
+    }
     return respondWithSession(req, reply, await ctx.tokens.issuePair(user, req.headers['user-agent'] ?? null));
   });
 

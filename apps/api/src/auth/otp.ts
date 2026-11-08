@@ -78,6 +78,11 @@ export class OtpService {
   /** Verifies a code and returns the (possibly newly created) participant user. */
   async verify(email: string, code: string) {
     await this.consume(email, code);
+    return this.userForVerifiedEmail(email);
+  }
+
+  /** The account for an email address that has already been proven (by a code or by Google). */
+  async userForVerifiedEmail(email: string) {
     const existing = await this.db.query.users.findFirst({ where: eq(users.email, email) });
     if (existing) return existing;
     const reg = await this.db.query.participants.findFirst({ where: eq(participants.email, email) });

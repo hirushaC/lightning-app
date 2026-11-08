@@ -136,8 +136,10 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext) {
     const event = await requireEventAccess(ctx.db, requireOrganizer(req), req.params.eventId);
     const { email } = parse(organizerAddSchema, req.body);
     const user = await ctx.db.query.users.findFirst({ where: eq(users.email, email) });
-    if (!user || (user.role !== 'organizer' && user.role !== 'admin')) throw notFound('Organizer account');
-    await ctx.db.insert(eventOrganizers).values({ eventId: event.id, userId: user.id }).onConflictDoNothing();
+    // Same answer whether or not the account exists, so this cannot be used to probe for organisers.
+    if (user && (user.role === 'organizer' || user.role === 'admin')) {
+      await ctx.db.insert(eventOrganizers).values({ eventId: event.id, userId: user.id }).onConflictDoNothing();
+    }
     return reply.status(204).send();
   });
 

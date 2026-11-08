@@ -5,6 +5,7 @@ import { loadConfig } from '../src/config';
 import { createDb, type Db } from '../src/db/client';
 import { runMigrations } from '../src/db/migrate';
 import { hashPassword } from '../src/auth/crypto';
+import { AppError } from '../src/errors';
 import { events, eventOrganizers, participants, users } from '../src/db/schema';
 import type { CellValue, SheetsGateway } from '../src/services/sheets/gateway';
 
@@ -56,6 +57,10 @@ export async function createHarness(): Promise<Harness> {
       db,
       sheets,
       realtime: null,
+      googleVerifier: async (credential) => {
+        if (!credential.startsWith('google:')) throw new AppError(401, 'unauthorized', 'bad token');
+        return { email: credential.slice(7).toLowerCase(), name: null };
+      },
       mailer: { send: async (to, _s, text) => void mail.push({ to, text }) },
     },
     { logger: false },

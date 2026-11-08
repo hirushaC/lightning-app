@@ -3,6 +3,7 @@ import cookie from '@fastify/cookie';
 import { buildContext, type AppDeps } from './context';
 import { AppError } from './errors';
 import { authenticate } from './http/auth';
+import { adminRoutes } from './routes/admin';
 import { authRoutes } from './routes/auth';
 import { bootstrapRoutes } from './routes/bootstrap';
 import { eventRoutes } from './routes/events';
@@ -45,6 +46,7 @@ export async function buildApp(deps: AppDeps, opts: { logger?: boolean } = {}): 
   await app.register(
     async (api) => {
       await authRoutes(api, ctx);
+      await adminRoutes(api, ctx);
       await bootstrapRoutes(api, ctx);
       await eventRoutes(api, ctx);
       await participantRoutes(api, ctx);
