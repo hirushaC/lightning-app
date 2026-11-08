@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { LiveEventMessage } from '@lightning/shared';
+import { emitStrike } from '@/components/lightning';
 import { keys } from './queries';
 
 export type LiveState = 'connecting' | 'live' | 'polling';
@@ -28,6 +29,10 @@ export function useLiveEvent(eventId: string): LiveState {
           break;
         case 'event_changed':
           void qc.invalidateQueries({ queryKey: keys.event(eventId) });
+          break;
+        case 'check_in':
+          emitStrike({ intensity: 0.9 });
+          void qc.invalidateQueries({ queryKey: ['event', eventId] });
           break;
         default:
           void qc.invalidateQueries({ queryKey: ['event', eventId] });

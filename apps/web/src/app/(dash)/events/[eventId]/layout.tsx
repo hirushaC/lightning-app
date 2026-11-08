@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams, usePathname } from 'next/navigation';
 import { useLiveEvent } from '@/lib/live';
 import { useEvent } from '@/lib/queries';
+import { GlitchText } from '@/components/glitch';
 
 const TABS = [
   { href: '', label: 'attendance' },
@@ -35,7 +36,9 @@ export default function EventLayout({ children }: { children: React.ReactNode })
             {live === 'live' ? 'live' : live === 'connecting' ? 'connecting' : 'polling'}
           </span>
         </div>
-        <h1 className="display keep-case mt-3 break-words text-[clamp(40px,9vw,96px)]">{event.data?.name ?? ' '}</h1>
+        <h1 className="display keep-case mt-3 break-words text-[clamp(40px,9vw,96px)]">
+          {event.data ? <GlitchText text={event.data.name} trigger={event.data.id} onMount /> : ' '}
+        </h1>
         {event.data?.venueName && <p className="mt-3 tracking-[0.12em] text-dim">{event.data.venueName}</p>}
       </div>
       <nav className="-mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0">

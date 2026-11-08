@@ -24,6 +24,7 @@ const envSchema = z.object({
   TRUST_PROXY: bool,
   ALLOW_CONSOLE_MAIL: bool,
   BOOTSTRAP_ADMIN_EMAIL: z.string().optional(),
+  DEMO_EMAIL_DOMAIN: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -37,6 +38,12 @@ export interface AppConfig {
   jwtSecret: string;
   /** The only address allowed to create the first admin account through /auth/bootstrap. */
   bootstrapAdminEmail: string | null;
+  /**
+   * Demo only: sign-in codes for addresses on this domain are returned in the API response instead of
+   * being emailed, so demo runner accounts work without email. Use a reserved domain such as
+   * lightning.test that cannot receive mail, and unset it before real use.
+   */
+  demoEmailDomain: string | null;
   webOrigins: string[];
   cookieSecure: boolean;
   googleServiceAccountJson: string | null;
@@ -69,6 +76,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     databaseUrl: e.DATABASE_URL,
     jwtSecret: e.JWT_SECRET ?? '',
     bootstrapAdminEmail: e.BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase() || null,
+    demoEmailDomain: e.DEMO_EMAIL_DOMAIN?.trim().toLowerCase().replace(/^@/, '') || null,
     webOrigins: e.WEB_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),
     cookieSecure: e.COOKIE_SECURE || e.NODE_ENV === 'production',
     googleServiceAccountJson: e.GOOGLE_SERVICE_ACCOUNT_JSON || null,

@@ -60,7 +60,7 @@ export default function SetupPage() {
         {status.isError && <p className="mt-10 text-[15px] font-medium tracking-[0.12em]">{errorMessage(status.error)}</p>}
         {status.data && !status.data.available && (
           <div className="mt-10 space-y-6">
-            <p className="text-sm leading-relaxed tracking-[0.1em] text-dim">setup is closed. an organizer account already exists.</p>
+            <p className="text-sm leading-relaxed tracking-[0.1em] text-dim">setup is closed. an admin account already exists.</p>
             <Link href="/login" className="btn">
               sign in
             </Link>

@@ -45,6 +45,8 @@ export class OtpService {
       codeHash: this.hash(email, code),
       expiresAt: new Date(Date.now() + this.config.otpTtlMinutes * 60_000),
     });
+    const demo = !!this.config.demoEmailDomain && email.endsWith(`@${this.config.demoEmailDomain}`);
+    if (demo) return { devCode: code };
     await this.mailer.send(
       email,
       'Your Lightning sign-in code',

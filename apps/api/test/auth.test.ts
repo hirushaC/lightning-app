@@ -155,3 +155,28 @@ describe('first-admin bootstrap', () => {
     expect(res.json().available).toBe(false);
   });
 });
+
+describe('demo email domain', () => {
+  it('returns codes only for the configured demo domain and does not email them', async () => {
+    const { buildApp } = await import('../src/app');
+    const { loadConfig } = await import('../src/config');
+    const config = loadConfig({
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgres://unused',
+      JWT_SECRET: 'test-secret-test-secret-test-secret-123',
+      DEMO_EMAIL_DOMAIN: 'lightning.test',
+    });
+    const mail: string[] = [];
+    const app = await buildApp({ config, db: h.db, sheets: null, realtime: null, mailer: { send: async (to) => void mail.push(to) } }, { logger: false });
+    const org = await createOrganizer(h);
+    const event = await createEvent(h, org.id);
+    await addParticipant(h, event.id, 'runner@lightning.test');
+    await addParticipant(h, event.id, 'real@example.com');
+    const demo = await app.inject({ method: 'POST', url: '/api/v1/auth/otp/request', payload: { email: 'runner@lightning.test' } });
+    expect(demo.json().devCode).toMatch(/^\d{6}$/);
+    const real = await app.inject({ method: 'POST', url: '/api/v1/auth/otp/request', payload: { email: 'real@example.com' } });
+    expect(real.json().devCode).toBeUndefined();
+    expect(mail).toEqual(['real@example.com']);
+    await app.close();
+  });
+});

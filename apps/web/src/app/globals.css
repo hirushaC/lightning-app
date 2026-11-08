@@ -10,8 +10,12 @@
 @theme {
   --color-bg: #c62e2e;
   --color-fg: #fdfcf8;
+  /* Decorative separators only. */
   --color-line: rgb(253 252 248 / 0.28);
-  --color-dim: rgb(253 252 248 / 0.78);
+  /* Borders of form controls and other interactive edges: 3:1 against the red (WCAG 1.4.11). */
+  --color-edge: rgb(253 252 248 / 0.65);
+  /* Secondary text: 4.75:1 against the red (WCAG AA for body text). */
+  --color-dim: rgb(253 252 248 / 0.92);
   --color-pacer: #1b46c2;
   --color-ink: #091843;
   --font-brand: "Lightning Brand", var(--font-fredoka), "Fredoka", ui-rounded, system-ui, sans-serif;
@@ -100,11 +104,36 @@ option {
     font-weight: 500;
     letter-spacing: 0.18em;
     cursor: pointer;
-    transition: background 0.25s, color 0.25s, opacity 0.25s, border-color 0.25s;
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    transition: background 0.25s, color 0.25s, opacity 0.25s, border-color 0.25s, box-shadow 0.3s, transform 0.12s;
+  }
+  /* A bright streak sweeps across the button on hover, like a charge running through it. */
+  .btn::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    z-index: -1;
+    background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.55) 48%, transparent 64%);
+    transform: translateX(-120%);
+    pointer-events: none;
+  }
+  .btn:hover:not(:disabled)::after {
+    animation: charge 0.7s ease-out;
   }
   .btn:hover:not(:disabled) {
     background: var(--color-fg);
     color: var(--color-bg);
+    box-shadow: 0 0 0 1px var(--color-fg), 0 0 22px 2px rgb(253 252 248 / 0.45);
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+  .btn:focus-visible {
+    outline: 2px solid var(--color-fg);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 5px rgb(9 24 67 / 0.5);
   }
   .btn:disabled {
     opacity: 0.4;
@@ -118,10 +147,13 @@ option {
     padding: 12px 34px;
   }
   .btn-solid:hover:not(:disabled) {
-    opacity: 0.9;
+    box-shadow: 0 0 0 1px var(--color-fg), 0 0 28px 6px rgb(253 252 248 / 0.55);
+  }
+  .btn-solid:not(:disabled) {
+    animation: ready-glow 2.8s ease-in-out infinite;
   }
   .btn-quiet {
-    border-color: var(--color-line);
+    border-color: var(--color-edge);
     color: var(--color-dim);
   }
   .btn-quiet:hover:not(:disabled) {
@@ -136,6 +168,12 @@ option {
   .btn-ghost:hover:not(:disabled) {
     background: transparent;
     color: var(--color-fg);
+    box-shadow: none;
+    text-decoration: underline;
+    text-underline-offset: 6px;
+  }
+  .btn-ghost::after {
+    display: none;
   }
   .btn-danger {
     background: var(--color-ink);
@@ -155,7 +193,7 @@ option {
     width: 100%;
     background: none;
     border: 0;
-    border-bottom: 1px solid var(--color-line);
+    border-bottom: 1px solid var(--color-edge);
     border-radius: 0;
     padding: 10px 0;
     font-size: 16px;
@@ -243,7 +281,7 @@ option {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    border: 1px solid var(--color-line);
+    border: 1px solid var(--color-edge);
     border-radius: 999px;
     padding: 3px 11px;
     font-size: 12px;
@@ -311,13 +349,206 @@ option {
   }
 }
 
+/* ---------- lightning effects ---------- */
+
+@keyframes charge {
+  to {
+    transform: translateX(120%);
+  }
+}
+
+@keyframes ready-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(253 252 248 / 0);
+  }
+  50% {
+    box-shadow: 0 0 18px 2px rgb(253 252 248 / 0.35);
+  }
+}
+
+/* Full-screen flash that accompanies a strike. */
+.lightning-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at var(--fx, 50%) 0%, rgb(255 255 255 / 0.85), rgb(253 252 248 / 0.25) 45%, transparent 80%);
+  opacity: 0;
+}
+.lightning-flash.on {
+  animation: flash 0.55s steps(1, end);
+}
+@keyframes flash {
+  0% {
+    opacity: 0.55;
+  }
+  12% {
+    opacity: 0;
+  }
+  22% {
+    opacity: 0.35;
+  }
+  34% {
+    opacity: 0.08;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The bolt mark crackles on hover and while things are loading. */
+.bolt-mark {
+  filter: drop-shadow(0 0 0 rgb(255 255 255 / 0));
+  transition: filter 0.2s;
+}
+a:hover .bolt-mark,
+.bolt-mark.charging {
+  animation: crackle 0.9s steps(1) infinite;
+}
+@keyframes crackle {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 6px rgb(255 255 255 / 0.9));
+    transform: none;
+  }
+  20% {
+    filter: none;
+    transform: translateX(-1px) skewX(-6deg);
+  }
+  35% {
+    filter: drop-shadow(0 0 14px rgb(255 255 255 / 1));
+  }
+  60% {
+    filter: none;
+    transform: translateX(1px);
+  }
+}
+
+/* Glitch headline (from the drop site): two offset slices jitter over the text. */
+.glitch {
+  position: relative;
+  display: inline-block;
+}
+.glitch.glitching::before,
+.glitch.glitching::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.glitch.glitching::before {
+  color: var(--color-ink);
+  text-shadow: none;
+  animation: glitch-a 0.38s steps(1) infinite;
+}
+.glitch.glitching::after {
+  color: var(--color-fg);
+  opacity: 0.85;
+  animation: glitch-b 0.3s steps(1) infinite;
+}
+@keyframes glitch-a {
+  0% {
+    clip-path: inset(8% 0 72% 0);
+    transform: translate(-7px, 2px);
+  }
+  25% {
+    clip-path: inset(55% 0 20% 0);
+    transform: translate(6px, -1px);
+  }
+  50% {
+    clip-path: inset(30% 0 48% 0);
+    transform: translate(-4px, 0);
+  }
+  75% {
+    clip-path: inset(78% 0 4% 0);
+    transform: translate(8px, 1px);
+  }
+}
+@keyframes glitch-b {
+  0% {
+    clip-path: inset(62% 0 14% 0);
+    transform: translate(5px, 0);
+  }
+  33% {
+    clip-path: inset(12% 0 66% 0);
+    transform: translate(-6px, -1px);
+  }
+  66% {
+    clip-path: inset(40% 0 38% 0);
+    transform: translate(3px, 1px);
+  }
+}
+
+/* A new arrival lands in the list with the blue strip, then settles. */
+.arrive {
+  animation: arrive 2.6s ease-out;
+}
+@keyframes arrive {
+  0% {
+    background-color: var(--color-pacer);
+    box-shadow: -14px 0 0 var(--color-pacer), 14px 0 0 var(--color-pacer), 0 0 30px 6px rgb(253 252 248 / 0.45);
+    transform: translateX(-6px);
+  }
+  15% {
+    transform: none;
+  }
+  70% {
+    background-color: var(--color-pacer);
+    box-shadow: -14px 0 0 var(--color-pacer), 14px 0 0 var(--color-pacer);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: none;
+  }
+}
+
+/* Clan reveal card pops in with a jolt. */
+.reveal {
+  animation: reveal 0.7s cubic-bezier(0.2, 0.9, 0.2, 1.2) both;
+}
+@keyframes reveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.85) rotate(-2deg);
+    filter: brightness(2);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.03) rotate(0.5deg);
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+
+/* Slow electric shimmer along the outline of a highlighted panel. */
+.panel-live {
+  box-shadow: 0 0 0 0 rgb(253 252 248 / 0);
+  animation: ready-glow 3.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .shake,
   .fade-in,
-  .live-pulse {
+  .live-pulse,
+  .arrive,
+  .reveal,
+  .panel-live,
+  .btn-solid:not(:disabled),
+  a:hover .bolt-mark,
+  .bolt-mark.charging,
+  .glitch.glitching::before,
+  .glitch.glitching::after,
+  .lightning-flash.on {
     animation: none;
   }
-  .strip {
+  .btn:hover:not(:disabled)::after {
+    animation: none;
+  }
+  .strip,
+  .btn {
     transition: none;
   }
 }
@@ -359,4 +590,9 @@ body::before {
   text-shadow: 0.04em 0.05em 0 rgb(9 24 67 / 0.5);
   white-space: nowrap;
   user-select: none;
+}
+
+/* A clan dot inside a filled (cream) pill needs a dark edge to stay visible. */
+.pill-on .dot {
+  border-color: var(--color-ink);
 }

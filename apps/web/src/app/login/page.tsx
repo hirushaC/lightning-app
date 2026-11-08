@@ -1,22 +1,80 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '@/lib/api';
 import { keys } from '@/lib/queries';
 import { Bolt } from '@/components/bolt';
+import { LightningProvider, useLightning } from '@/components/lightning';
+
+type Side = 'runner' | 'organiser';
 
 export default function LoginPage() {
+  return (
+    <LightningProvider ambient={{ min: 5000, max: 11000, intensity: 0.9 }}>
+      <Suspense>
+        <Gate />
+      </Suspense>
+    </LightningProvider>
+  );
+}
+
+function Gate() {
+  const params = useSearchParams();
+  const [side, setSide] = useState<Side>(params.get('as') === 'organiser' ? 'organiser' : 'runner');
+  const setup = useQuery({ queryKey: ['bootstrap'], queryFn: () => api<{ available: boolean }>('/auth/bootstrap'), retry: false });
+
+  return (
+    <main className="relative grid min-h-svh place-items-center overflow-hidden px-6 py-24">
+      <div className="absolute inset-x-0 top-7 text-center text-xl font-medium tracking-[0.28em]">lightning</div>
+
+      <div className="fade-in relative z-10 w-full max-w-[340px] text-center">
+        <Bolt className="mx-auto mb-10 h-[50px] w-[28px]" charging />
+        <div role="tablist" aria-label="sign in as" className="mb-9 flex justify-center gap-1">
+          {(['runner', 'organiser'] as const).map((s) => (
+            <button
+              key={s}
+              role="tab"
+              aria-selected={side === s}
+              aria-current={side === s ? 'page' : undefined}
+              className="tab"
+              onClick={() => setSide(s)}
+            >
+              {s === 'runner' ? 'runners' : 'organisers'}
+            </button>
+          ))}
+        </div>
+        {side === 'runner' ? <RunnerForm /> : <OrganiserForm />}
+        {setup.data?.available && side === 'organiser' && (
+          <Link href="/setup" className="mt-6 inline-block text-xs tracking-[0.2em] underline underline-offset-4">
+            first time here? set up the owner account
+          </Link>
+        )}
+      </div>
+
+      <div aria-hidden className="poster-word pointer-events-none absolute -bottom-[0.18em] left-1/2 -translate-x-1/2 text-[34vw] opacity-90 sm:text-[22vw]">
+        run
+      </div>
+    </main>
+  );
+}
+
+function useShake() {
+  const [n, setN] = useState(0);
+  return { key: n, className: n ? 'shake' : '', shake: () => setN((v) => v + 1) };
+}
+
+function OrganiserForm() {
   const router = useRouter();
   const qc = useQueryClient();
+  const strike = useLightning();
+  const shake = useShake();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [shake, setShake] = useState(0);
-  const setup = useQuery({ queryKey: ['bootstrap'], queryFn: () => api<{ available: boolean }>('/auth/bootstrap'), retry: false });
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -24,60 +82,119 @@ export default function LoginPage() {
     setError(null);
     try {
       await api('/auth/login', { method: 'POST', body: { email, password } });
+      strike({ intensity: 1.4, x: 0.5 });
       await qc.invalidateQueries({ queryKey: keys.me });
-      router.replace('/events');
+      setTimeout(() => router.replace('/events'), 450);
     } catch (err) {
       setError(errorMessage(err));
-      setShake((n) => n + 1);
-    } finally {
+      shake.shake();
       setBusy(false);
     }
   }
 
   return (
-    <main className="relative grid min-h-svh place-items-center overflow-hidden px-6 py-24">
-      <div className="absolute inset-x-0 top-7 text-center text-xl font-medium tracking-[0.28em]">lightning</div>
+    <form key={shake.key} onSubmit={submit} className={shake.className}>
+      <label className="sr-only" htmlFor="org-email">email</label>
+      <input id="org-email" className="field mx-auto block max-w-[260px] text-center text-lg" type="email" autoComplete="username" placeholder="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      <label className="sr-only" htmlFor="org-password">password</label>
+      <input id="org-password" className="field mx-auto mt-3 block max-w-[260px] text-center text-lg" type="password" autoComplete="current-password" placeholder="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+      <button type="submit" disabled={busy} className="btn mx-auto mt-7 px-8 text-[13px] tracking-[0.26em]">
+        {busy ? 'entering…' : 'enter'}
+      </button>
+      <p className="mt-7 min-h-5 text-[15px] font-medium tracking-[0.2em]" role="alert">
+        {error}
+      </p>
+    </form>
+  );
+}
 
-      <form key={shake} onSubmit={submit} className={`fade-in relative z-10 w-full max-w-[340px] text-center ${shake ? 'shake' : ''}`}>
-        <Bolt className="mx-auto mb-14 h-[50px] w-[28px]" />
-        <p className="heading mb-8 text-sm">organizers</p>
-        <input
-          className="field mx-auto block max-w-[260px] text-center text-lg"
-          type="email"
-          autoComplete="username"
-          placeholder="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <input
-          className="field mx-auto mt-3 block max-w-[260px] text-center text-lg"
-          type="password"
-          autoComplete="current-password"
-          placeholder="password"
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <button type="submit" disabled={busy} className="btn mx-auto mt-7 px-8 text-[13px] tracking-[0.26em]">
-          {busy ? 'entering…' : 'enter'}
-        </button>
-        <p className="mt-7 min-h-5 text-[15px] font-medium tracking-[0.2em]" role="alert">
-          {error}
-        </p>
-        {setup.data?.available ? (
-          <Link href="/setup" className="mt-6 inline-block text-xs tracking-[0.2em] underline underline-offset-4">
-            first time here? set up the owner account
-          </Link>
-        ) : (
-          <p className="mt-6 text-xs tracking-[0.2em] text-dim">participants check in with the lightning app</p>
-        )}
-      </form>
+function RunnerForm() {
+  const router = useRouter();
+  const qc = useQueryClient();
+  const strike = useLightning();
+  const shake = useShake();
+  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-      <div aria-hidden className="poster-word pointer-events-none absolute -bottom-[0.18em] left-1/2 -translate-x-1/2 text-[34vw] opacity-90 sm:text-[22vw]">
-        run
-      </div>
+  async function request(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api<{ message: string; devCode?: string }>('/auth/otp/request', { method: 'POST', body: { email } });
+      setStep('code');
+      if (r.devCode) {
+        setCode(r.devCode);
+        setNote('demo account: your code is filled in.');
+      } else {
+        setNote('if this email is registered, a 6-digit code is on its way.');
+      }
+    } catch (err) {
+      setError(errorMessage(err));
+      shake.shake();
+    } finally {
+      setBusy(false);
+    }
+  }
 
-    </main>
+  async function verify(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/auth/otp/verify', { method: 'POST', body: { email, code } });
+      strike({ intensity: 1.4, x: 0.5 });
+      await qc.invalidateQueries({ queryKey: keys.me });
+      setTimeout(() => router.replace('/me'), 450);
+    } catch (err) {
+      setError(errorMessage(err));
+      shake.shake();
+      setBusy(false);
+    }
+  }
+
+  return step === 'email' ? (
+    <form key={shake.key} onSubmit={request} className={shake.className}>
+      <p className="mb-6 text-sm leading-relaxed tracking-[0.08em] text-dim">use the email you registered with on the google form.</p>
+      <label className="sr-only" htmlFor="runner-email">email</label>
+      <input id="runner-email" className="field mx-auto block max-w-[260px] text-center text-lg" type="email" autoComplete="email" placeholder="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      <button type="submit" disabled={busy} className="btn mx-auto mt-7 px-8 text-[13px] tracking-[0.26em]">
+        {busy ? 'sending…' : 'send my code'}
+      </button>
+      <p className="mt-7 min-h-5 text-[15px] font-medium tracking-[0.2em]" role="alert">
+        {error}
+      </p>
+    </form>
+  ) : (
+    <form key={shake.key} onSubmit={verify} className={shake.className}>
+      <p className="mb-6 text-sm leading-relaxed tracking-[0.08em] text-dim" aria-live="polite">
+        {note}
+      </p>
+      <label className="sr-only" htmlFor="runner-code">6-digit code</label>
+      <input
+        id="runner-code"
+        className="field mx-auto block max-w-[220px] text-center text-3xl tracking-[0.4em]"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        maxLength={6}
+        placeholder="code"
+        required
+        value={code}
+        onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+      />
+      <button type="submit" disabled={busy || code.length !== 6} className="btn btn-solid mx-auto mt-7">
+        {busy ? 'checking…' : "i'm in"}
+      </button>
+      <button type="button" className="btn btn-ghost mx-auto mt-3 block" onClick={() => (setStep('email'), setCode(''), setError(null))}>
+        use a different email
+      </button>
+      <p className="mt-5 min-h-5 text-[15px] font-medium tracking-[0.2em]" role="alert">
+        {error}
+      </p>
+    </form>
   );
 }
