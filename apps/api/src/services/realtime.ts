@@ -2,8 +2,10 @@ import pg from 'pg';
 import { sql } from 'drizzle-orm';
 import type { LiveEventMessage } from '@lightning/shared';
 import type { DbOrTx } from '../db/client';
+import { pgConfig } from '../db/connection';
 
-const CHANNEL = 'lightning_live';
+export const LIVE_CHANNEL = 'lightning_live';
+const CHANNEL = LIVE_CHANNEL;
 
 /**
  * Queues a live update. pg_notify is transactional: when called inside a transaction the
@@ -35,7 +37,7 @@ export class RealtimeHub {
   }
 
   private async connect() {
-    const client = new pg.Client({ connectionString: this.databaseUrl });
+    const client = new pg.Client(pgConfig(this.databaseUrl));
     client.on('notification', (n) => {
       if (n.channel !== CHANNEL || !n.payload) return;
       try {

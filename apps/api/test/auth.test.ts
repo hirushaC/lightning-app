@@ -134,3 +134,17 @@ describe('authorization', () => {
     expect(res.statusCode).toBe(401);
   });
 });
+
+describe('password change', () => {
+  it('requires the current password and signs out other sessions', async () => {
+    const org = await createOrganizer(h);
+    const first = (await h.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email: org.email, password: 'correct horse battery' } })).json();
+    const bad = await h.app.inject({ method: 'POST', url: '/api/v1/auth/password', headers: bearer(first.accessToken), payload: { currentPassword: 'wrong', newPassword: 'a-brand-new-password' } });
+    expect(bad.statusCode).toBe(401);
+    const ok = await h.app.inject({ method: 'POST', url: '/api/v1/auth/password', headers: bearer(first.accessToken), payload: { currentPassword: 'correct horse battery', newPassword: 'a-brand-new-password' } });
+    expect(ok.statusCode).toBe(200);
+    const oldRefresh = await h.app.inject({ method: 'POST', url: '/api/v1/auth/refresh', payload: { refreshToken: first.refreshToken } });
+    expect(oldRefresh.statusCode).toBe(401);
+    expect(await login(h, org.email, 'a-brand-new-password')).toBeTruthy();
+  });
+});

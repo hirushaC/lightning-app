@@ -15,7 +15,9 @@ async function main() {
   const sheets = config.googleServiceAccountJson ? createGoogleSheetsGateway(config.googleServiceAccountJson) : null;
   const logs: string[] = [];
   const mailer = createMailer(config.smtpUrl, config.mailFrom, (m) => (app ? app.log.info(m) : logs.push(m)));
-  if (config.env === 'production' && !config.smtpUrl) throw new Error('SMTP_URL is required in production');
+  if (config.env === 'production' && !config.smtpUrl && !config.allowConsoleMail) {
+    throw new Error('SMTP_URL is required in production (or set ALLOW_CONSOLE_MAIL=true to log codes)');
+  }
 
   let app: Awaited<ReturnType<typeof buildApp>> | undefined;
   const realtime = new RealtimeHub(config.databaseUrl, {

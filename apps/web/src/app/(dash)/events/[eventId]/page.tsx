@@ -6,14 +6,14 @@ import { useAttempts, useEvent, useStats } from '@/lib/queries';
 import { Badge, Card, Stat } from '@/components/ui';
 
 const OUTCOME_LABEL: Record<string, string> = {
-  checked_in: 'Checked in',
-  already_checked_in: 'Already in',
-  too_far: 'Too far',
-  accuracy_too_low: 'Low accuracy',
-  stale_location: 'Stale fix',
-  mock_location: 'Mock location',
-  event_not_open: 'Not open',
-  not_registered: 'Not registered',
+  checked_in: 'checked in',
+  already_checked_in: 'already in',
+  too_far: 'too far',
+  accuracy_too_low: 'low accuracy',
+  stale_location: 'stale fix',
+  mock_location: 'mock location',
+  event_not_open: 'not open',
+  not_registered: 'not registered',
 };
 
 export default function AttendancePage() {
@@ -26,94 +26,91 @@ export default function AttendancePage() {
   const maxClan = Math.max(1, ...(s?.clans.map((c) => c.capacity ?? c.memberCount) ?? [1]));
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Registered" value={s?.registered ?? '…'} />
-        <Stat label="Checked in" value={s?.checkedIn ?? '…'} sub={`${pct}% of registered`} />
-        <Stat label="Not yet arrived" value={s ? s.registered - s.checkedIn : '…'} />
-        <Stat label="Checked in, no clan" value={s?.unassigned ?? '…'} sub={s?.unassigned ? 'Add clans or raise capacity' : undefined} />
+    <div className="space-y-12">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
+        <Stat label="registered" value={s?.registered ?? '…'} />
+        <Stat label="checked in" value={s?.checkedIn ?? '…'} sub={`${pct}% of registered`} />
+        <Stat label="not yet here" value={s ? s.registered - s.checkedIn : '…'} />
+        <Stat label="in, no clan" value={s?.unassigned ?? '…'} sub={s?.unassigned ? 'add clans or raise capacity' : undefined} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Clans">
-          {s?.clans.length === 0 && <p className="text-sm text-slate-500">No clans configured.</p>}
-          <ul className="space-y-3">
+      <div className="grid gap-10 lg:grid-cols-2">
+        <Card title="clans">
+          {s?.clans.length === 0 && <p className="text-sm tracking-[0.08em] text-dim">no clans yet.</p>}
+          <ul className="space-y-5">
             {s?.clans.map((c) => (
               <li key={c.id}>
-                <div className="flex justify-between text-sm">
-                  <span className="font-medium" style={{ color: c.color }}>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="keep-case flex items-center gap-2.5 text-lg font-medium tracking-[0.05em]">
+                    <span className="dot" style={{ background: c.color }} />
                     {c.name}
                   </span>
-                  <span className="tabular-nums text-slate-500">
+                  <span className="tabular-nums tracking-[0.08em] text-dim">
                     {c.memberCount}
                     {c.capacity ? ` / ${c.capacity}` : ''}
                   </span>
                 </div>
-                <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                  <div className="h-full rounded-full" style={{ width: `${(c.memberCount / maxClan) * 100}%`, background: c.color }} />
+                <div className="mt-2 h-[3px] overflow-hidden bg-line">
+                  <div className="h-full bg-fg transition-[width] duration-700" style={{ width: `${(c.memberCount / maxClan) * 100}%` }} />
                 </div>
               </li>
             ))}
           </ul>
         </Card>
 
-        <Card title="Latest check-ins">
-          {s?.recent.length === 0 && <p className="text-sm text-slate-500">No check-ins yet.</p>}
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+        <Card title="latest arrivals">
+          {s?.recent.length === 0 && <p className="text-sm tracking-[0.08em] text-dim">no check-ins yet.</p>}
+          <ul className="rows -mt-2 !border-t-0">
             {s?.recent.map((r) => (
-              <li key={r.participantId} className="flex items-center justify-between gap-2 py-2 text-sm">
+              <li key={r.participantId} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
-                  <div className="truncate font-medium">{r.fullName}</div>
-                  <div className="text-xs text-slate-500">
+                  <div className="keep-case truncate text-[17px] font-medium">{r.fullName}</div>
+                  <div className="text-xs tracking-[0.12em] text-dim">
                     {fmtTime(r.checkedInAt)} · {r.method === 'organizer' ? 'manual' : 'proximity'}
                   </div>
                 </div>
-                {r.clan ? <Badge color={r.clan.color}>{r.clan.name}</Badge> : <Badge>No clan</Badge>}
+                {r.clan ? <Badge color={r.clan.color}>{r.clan.name}</Badge> : <Badge>no clan</Badge>}
               </li>
             ))}
           </ul>
         </Card>
       </div>
 
-      <Card
-        title="Proximity attempts"
-        actions={
-          <span className="text-xs text-slate-500">
-            Radius {event.data?.checkinRadiusM ?? '…'} m · max accuracy {event.data?.maxAccuracyM ?? '…'} m
-          </span>
-        }
-      >
-        <p className="mb-2 text-xs text-slate-500">
-          Every location sent by the app, including rejected ones. Use this to tune the radius and to verify background
-          behaviour on real devices.
+      <Card title="proximity attempts">
+        <p className="mb-4 text-xs leading-relaxed tracking-[0.06em] text-dim">
+          every location the app sent, including rejected ones · radius {event.data?.checkinRadiusM ?? '…'} m · max accuracy{' '}
+          {event.data?.maxAccuracyM ?? '…'} m. use this to tune the radius and verify background behaviour on real devices.
         </p>
-        <div className="overflow-x-auto">
+        <div className="-mx-2 overflow-x-auto px-2">
           <table className="w-full text-left text-sm">
-            <thead className="text-xs uppercase text-slate-500">
-              <tr>
-                <th className="py-1 pr-3">Time</th>
-                <th className="py-1 pr-3">Participant</th>
-                <th className="py-1 pr-3">Outcome</th>
-                <th className="py-1 pr-3">Trigger</th>
-                <th className="py-1 pr-3">Platform</th>
-                <th className="py-1 pr-3 text-right">Distance</th>
-                <th className="py-1 text-right">Accuracy</th>
+            <thead className="label">
+              <tr className="border-b border-line">
+                <th className="py-2 pr-4 font-medium">time</th>
+                <th className="py-2 pr-4 font-medium">participant</th>
+                <th className="py-2 pr-4 font-medium">outcome</th>
+                <th className="py-2 pr-4 font-medium">trigger</th>
+                <th className="py-2 pr-4 font-medium">platform</th>
+                <th className="py-2 pr-4 text-right font-medium">distance</th>
+                <th className="py-2 text-right font-medium">accuracy</th>
               </tr>
             </thead>
             <tbody className="tabular-nums">
               {attempts.data?.map((a) => (
-                <tr key={a.id} className="border-t border-slate-100 dark:border-slate-800">
-                  <td className="py-1 pr-3 whitespace-nowrap">{fmtTime(a.createdAt)}</td>
-                  <td className="py-1 pr-3">{a.participantName ?? 'Unknown'}</td>
-                  <td className="py-1 pr-3">{OUTCOME_LABEL[a.outcome] ?? a.outcome}</td>
-                  <td className="py-1 pr-3">{a.trigger}</td>
-                  <td className="py-1 pr-3">{a.platform ?? ''}</td>
-                  <td className="py-1 pr-3 text-right">{a.distanceM == null ? '' : `${a.distanceM.toFixed(1)} m`}</td>
-                  <td className="py-1 text-right">{a.accuracyM == null ? '' : `${a.accuracyM.toFixed(0)} m`}</td>
+                <tr key={a.id} className="border-b border-line">
+                  <td className="whitespace-nowrap py-2.5 pr-4">{fmtTime(a.createdAt)}</td>
+                  <td className="keep-case py-2.5 pr-4">{a.participantName ?? 'unknown'}</td>
+                  <td className="py-2.5 pr-4">
+                    <span className={a.outcome === 'checked_in' ? 'pill pill-on' : ''}>{OUTCOME_LABEL[a.outcome] ?? a.outcome}</span>
+                  </td>
+                  <td className="py-2.5 pr-4 text-dim">{a.trigger.replace('_', ' ')}</td>
+                  <td className="py-2.5 pr-4 text-dim">{a.platform ?? ''}</td>
+                  <td className="py-2.5 pr-4 text-right">{a.distanceM == null ? '' : `${a.distanceM.toFixed(1)} m`}</td>
+                  <td className="py-2.5 text-right">{a.accuracyM == null ? '' : `${a.accuracyM.toFixed(0)} m`}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          {attempts.data?.length === 0 && <p className="py-6 text-center text-sm tracking-[0.12em] text-dim">no attempts yet</p>}
         </div>
       </Card>
     </div>

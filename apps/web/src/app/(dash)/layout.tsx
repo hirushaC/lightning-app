@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/queries';
-import { Button } from '@/components/ui';
+import { Bolt } from '@/components/bolt';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -26,25 +26,35 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   if (!user || notOrganizer) {
-    return <div className="flex min-h-dvh items-center justify-center text-sm text-slate-500">Loading…</div>;
+    return (
+      <div className="grid min-h-svh place-items-center">
+        <Bolt className="live-pulse h-[50px] w-[28px]" />
+      </div>
+    );
   }
 
   return (
-    <div className="min-h-dvh">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-          <Link href="/events" className="font-semibold">
-            ⚡ Lightning
+    <div className="min-h-svh">
+      <header className="sticky top-0 z-20 bg-bg/60 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <Link href="/events" className="flex items-center gap-2.5 text-xl font-medium tracking-[0.28em]">
+            <Bolt />
+            lightning
           </Link>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="hidden truncate text-slate-500 sm:inline">{user.email}</span>
-            <Button variant="ghost" onClick={logout}>
-              Sign out
-            </Button>
-          </div>
+          <nav className="flex items-center gap-1 text-sm">
+            <Link href="/account" className="btn btn-ghost keep-case hidden max-w-[16rem] truncate !normal-case sm:inline-flex">
+              {user.email}
+            </Link>
+            <Link href="/account" className="btn btn-ghost sm:hidden">
+              account
+            </Link>
+            <button className="btn btn-ghost" onClick={logout}>
+              sign out
+            </button>
+          </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+      <main className="fade-in mx-auto max-w-6xl px-4 pb-24 pt-6 sm:px-6">{children}</main>
     </div>
   );
 }

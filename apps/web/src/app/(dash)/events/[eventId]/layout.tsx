@@ -6,11 +6,11 @@ import { useLiveEvent } from '@/lib/live';
 import { useEvent } from '@/lib/queries';
 
 const TABS = [
-  { href: '', label: 'Attendance' },
-  { href: '/participants', label: 'Participants' },
-  { href: '/clans', label: 'Clans' },
-  { href: '/sheets', label: 'Google Sheets' },
-  { href: '/settings', label: 'Settings' },
+  { href: '', label: 'attendance' },
+  { href: '/participants', label: 'participants' },
+  { href: '/clans', label: 'clans' },
+  { href: '/sheets', label: 'sheets' },
+  { href: '/settings', label: 'settings' },
 ];
 
 export default function EventLayout({ children }: { children: React.ReactNode }) {
@@ -21,34 +21,29 @@ export default function EventLayout({ children }: { children: React.ReactNode })
   const base = `/events/${eventId}`;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <Link href="/events" className="text-sm text-slate-500 hover:underline">
-            ← Events
+    <div className="space-y-8">
+      <div>
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/events" className="btn btn-ghost -ml-2">
+            ← events
           </Link>
-          <h1 className="text-2xl font-semibold">{event.data?.name ?? '…'}</h1>
+          <span
+            className="inline-flex items-center gap-2 text-xs font-medium tracking-[0.24em]"
+            title={live === 'live' ? 'receiving live updates' : 'live stream unavailable; refreshing every 15 seconds'}
+          >
+            <span className={`dot !size-2 ${live === 'live' ? 'live-pulse bg-fg' : ''}`} />
+            {live === 'live' ? 'live' : live === 'connecting' ? 'connecting' : 'polling'}
+          </span>
         </div>
-        <span
-          className="inline-flex items-center gap-2 text-xs text-slate-500"
-          title={live === 'live' ? 'Receiving live updates' : 'Live stream unavailable; refreshing every 15 seconds'}
-        >
-          <span className={`size-2 rounded-full ${live === 'live' ? 'animate-pulse bg-emerald-500' : 'bg-amber-500'}`} />
-          {live === 'live' ? 'Live' : live === 'connecting' ? 'Connecting…' : 'Polling'}
-        </span>
+        <h1 className="display keep-case mt-3 break-words text-[clamp(40px,9vw,96px)]">{event.data?.name ?? ' '}</h1>
+        {event.data?.venueName && <p className="mt-3 tracking-[0.12em] text-dim">{event.data.venueName}</p>}
       </div>
-      <nav className="-mx-4 flex gap-1 overflow-x-auto border-b border-slate-200 px-4 dark:border-slate-800">
+      <nav className="-mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0">
         {TABS.map((t) => {
           const href = base + t.href;
           const active = t.href === '' ? pathname === base : pathname.startsWith(href);
           return (
-            <Link
-              key={t.href}
-              href={href}
-              className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm ${
-                active ? 'border-indigo-600 font-medium text-indigo-600' : 'border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
+            <Link key={t.href} href={href} className="tab" aria-current={active ? 'page' : undefined}>
               {t.label}
             </Link>
           );

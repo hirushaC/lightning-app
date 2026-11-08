@@ -14,6 +14,11 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(200),
 });
 
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(200),
+  newPassword: z.string().min(12, 'Use at least 12 characters').max(200),
+});
+
 export const otpRequestSchema = z.object({ email });
 
 export const otpVerifySchema = z.object({

@@ -34,7 +34,8 @@ export async function buildApp(deps: AppDeps, opts: { logger?: boolean } = {}): 
     }
     const status = (err as { statusCode?: number }).statusCode;
     if (status && status >= 400 && status < 500) {
-      return reply.status(status).send({ error: { code: (err as { code?: string }).code ?? 'bad_request', message: err.message } });
+      const code = status === 429 ? 'too_many_requests' : ((err as { code?: string }).code ?? 'bad_request');
+      return reply.status(status).send({ error: { code, message: err.message } });
     }
     req.log.error(err);
     return reply.status(500).send({ error: { code: 'internal', message: 'Internal server error' } });

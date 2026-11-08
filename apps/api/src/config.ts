@@ -21,6 +21,7 @@ const envSchema = z.object({
   DEV_OTP_ECHO: bool,
   CHECKIN_MAX_FIX_AGE_SECONDS: z.coerce.number().int().min(10).default(120),
   TRUST_PROXY: bool,
+  ALLOW_CONSOLE_MAIL: bool,
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -42,6 +43,8 @@ export interface AppConfig {
   devOtpEcho: boolean;
   maxFixAgeSeconds: number;
   trustProxy: boolean;
+  /** Production without SMTP: write sign-in codes to the server log instead of emailing them. */
+  allowConsoleMail: boolean;
   accessTokenTtlSeconds: number;
   refreshTokenTtlDays: number;
   otpTtlMinutes: number;
@@ -70,6 +73,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     devOtpEcho: e.DEV_OTP_ECHO && e.NODE_ENV !== 'production',
     maxFixAgeSeconds: e.CHECKIN_MAX_FIX_AGE_SECONDS,
     trustProxy: e.TRUST_PROXY,
+    allowConsoleMail: e.ALLOW_CONSOLE_MAIL,
     accessTokenTtlSeconds: 15 * 60,
     refreshTokenTtlDays: 30,
     otpTtlMinutes: 10,

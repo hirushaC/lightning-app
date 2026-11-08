@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { loginSchema, otpRequestSchema, otpVerifySchema, refreshSchema, type AuthTokensDto } from '@lightning/shared';
+import { changePasswordSchema, loginSchema, otpRequestSchema, otpVerifySchema, refreshSchema, type AuthTokensDto } from '@lightning/shared';
 import type { AppContext } from '../context';
-import { users } from '../db/schema';
+import { refreshTokens, users } from '../db/schema';
 import { AppError, unauthorized } from '../errors';
 import { hashPassword, verifyPassword } from '../auth/crypto';
 import { toUserDto } from '../auth/tokens';
@@ -85,6 +85,20 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     if (presented) await ctx.tokens.revoke(presented);
     clearAuthCookies(reply);
     return reply.status(204).send();
+  });
+
+  /** Organizer password change. Signs out every other session of the account. */
+  app.post('/auth/password', authLimit(10), async (req, reply) => {
+    const user = requireUser(req);
+    const { currentPassword, newPassword } = parse(changePasswordSchema, req.body);
+    const row = await ctx.db.query.users.findFirst({ where: eq(users.id, user.id) });
+    if (!row?.passwordHash || !(await verifyPassword(currentPassword, row.passwordHash))) {
+      throw unauthorized('Current password is incorrect');
+    }
+    await ctx.db.update(users).set({ passwordHash: await hashPassword(newPassword) }).where(eq(users.id, user.id));
+    await ctx.db.update(refreshTokens).set({ revokedAt: new Date() }).where(eq(refreshTokens.userId, user.id));
+    // The caller's own session is replaced, so it stays signed in.
+    return respondWithSession(req, reply, await ctx.tokens.issuePair(row, req.headers['user-agent'] ?? null));
   });
 
   app.get('/auth/me', async (req) => {

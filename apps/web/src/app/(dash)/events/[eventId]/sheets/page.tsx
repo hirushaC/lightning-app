@@ -108,68 +108,70 @@ export default function SheetsPage() {
   const columnInput = (k: 'emailColumn' | 'nameColumn' | 'phoneColumn', optional = false) =>
     headers.length ? (
       <Select value={form[k]} onChange={set(k)} required={!optional}>
-        <option value="">{optional ? 'Not mapped' : 'Choose a column'}</option>
+        <option value="">{optional ? 'not mapped' : 'choose a column'}</option>
         {headers.map((h) => (
-          <option key={h}>{h}</option>
+          <option key={h} value={h}>
+            {h}
+          </option>
         ))}
       </Select>
     ) : (
-      <Input value={form[k]} onChange={set(k)} required={!optional} placeholder="Exact header text" />
+      <Input value={form[k]} onChange={set(k)} required={!optional} placeholder="exact header text" className="keep-case" />
     );
 
   const s = status.data;
   return (
-    <div className="space-y-4">
+    <div className="space-y-10">
       {s && !s.serviceAccountEmail && (
         <ErrorText>Google credentials are not configured on the server. Set GOOGLE_SERVICE_ACCOUNT_JSON on the API.</ErrorText>
       )}
       {s?.serviceAccountEmail && (
-        <p className="rounded-lg bg-indigo-50 px-3 py-2 text-sm text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200">
+        <p className="notice">
           Share the response spreadsheet (and the export spreadsheet, if different) with{' '}
-          <code className="break-all font-mono">{s.serviceAccountEmail}</code> as an <strong>Editor</strong>.
+          <code className="keep-case break-all font-medium">{s.serviceAccountEmail}</code> as an <strong>Editor</strong>.
         </p>
       )}
 
-      <Card title="Connection">
-        <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
-          <Field label="Form response spreadsheet" hint="Paste the spreadsheet URL or id.">
+      <Card title="connection">
+        <form onSubmit={save} className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
+          <Field label="form response spreadsheet" hint="Paste the spreadsheet URL or id.">
             <Input required value={form.sourceSpreadsheetId} onChange={set('sourceSpreadsheetId')} />
           </Field>
-          <Field label="Response worksheet or range" hint='Usually "Form Responses 1". Read-only: never written to.'>
+          <Field label="response worksheet or range" hint='Usually "Form Responses 1". Read-only: never written to.'>
             <div className="flex gap-2">
-              <Input required value={form.sourceRange} onChange={set('sourceRange')} />
+              <Input required className="keep-case" value={form.sourceRange} onChange={set('sourceRange')} />
               <Button type="button" variant="secondary" onClick={loadHeaders} disabled={!form.sourceSpreadsheetId || busy !== null}>
-                Load columns
+                load columns
               </Button>
             </div>
           </Field>
-          <Field label="Email column">{columnInput('emailColumn')}</Field>
-          <Field label="Name column">{columnInput('nameColumn')}</Field>
-          <Field label="Phone column (optional)">{columnInput('phoneColumn', true)}</Field>
-          <Field label="Auto-import every (minutes)" hint="Leave empty for manual imports only.">
+          <Field label="email column">{columnInput('emailColumn')}</Field>
+          <Field label="name column">{columnInput('nameColumn')}</Field>
+          <Field label="phone column (optional)">{columnInput('phoneColumn', true)}</Field>
+          <Field label="auto-import every (minutes)" hint="Leave empty for manual imports only.">
             <Input type="number" min={5} max={1440} value={form.autoImportMinutes} onChange={set('autoImportMinutes')} />
           </Field>
-          <Field label="Export spreadsheet (optional)" hint="Defaults to the response spreadsheet.">
+          <Field label="export spreadsheet (optional)" hint="Defaults to the response spreadsheet.">
             <Input value={form.targetSpreadsheetId} onChange={set('targetSpreadsheetId')} />
           </Field>
-          <Field label="Export worksheet" hint="Created if missing and fully rewritten on each sync.">
-            <Input required value={form.targetWorksheet} onChange={set('targetWorksheet')} />
+          <Field label="export worksheet" hint="Created if missing and fully rewritten on each sync.">
+            <Input required className="keep-case" value={form.targetWorksheet} onChange={set('targetWorksheet')} />
           </Field>
           <div className="sm:col-span-2">
-            <Button type="submit" disabled={busy !== null}>
-              {busy === 'save' ? 'Saving…' : 'Save connection'}
+            <Button type="submit" variant="solid" disabled={busy !== null}>
+              {busy === 'save' ? 'saving…' : 'save connection'}
             </Button>
           </div>
         </form>
       </Card>
 
       <ErrorText>{error}</ErrorText>
-      {note && <p className="text-sm text-emerald-600">{note}</p>}
+      {note && <p className="notice">{note}</p>}
 
       {s?.configured && (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-10 md:grid-cols-2">
           <Card
-            title="Import registrations"
+            title="import registrations"
             actions={
               <Button
                 disabled={busy !== null}
@@ -183,14 +185,14 @@ export default function SheetsPage() {
                   })
                 }
               >
-                {busy === 'import' ? 'Importing…' : 'Import now'}
+                {busy === 'import' ? 'importing…' : 'import now'}
               </Button>
             }
           >
             <SyncLine at={s.lastImportedAt} status={s.lastImportStatus} error={s.lastImportError} />
           </Card>
           <Card
-            title="Export check-ins and clans"
+            title="export check-ins and clans"
             actions={
               <Button
                 disabled={busy !== null}
@@ -201,12 +203,12 @@ export default function SheetsPage() {
                   })
                 }
               >
-                {busy === 'export' ? 'Exporting…' : 'Export now'}
+                {busy === 'export' ? 'exporting…' : 'export now'}
               </Button>
             }
           >
             <SyncLine at={s.lastExportedAt} status={s.lastExportStatus} error={s.lastExportError} />
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-3 text-xs leading-relaxed tracking-[0.06em] text-dim">
               {s.exportPending ? 'Changes pending: the server will export within a few seconds.' : 'Up to date.'} Exports
               run automatically after every check-in or clan change.
             </p>
@@ -219,12 +221,12 @@ export default function SheetsPage() {
 
 function SyncLine({ at, status, error }: { at: string | null; status: string | null; error: string | null }) {
   return (
-    <div className="space-y-1 text-sm">
+    <div className="space-y-1.5 text-sm tracking-[0.04em]">
       <div>
-        Last success: <span className="font-medium">{fmtDateTime(at)}</span>
+        last success: <span className="font-medium">{fmtDateTime(at)}</span>
       </div>
-      {status && <div className="text-slate-500">Status: {status}</div>}
-      {error && <div className="text-rose-600">Error: {error}</div>}
+      {status && <div className="text-dim">status: {status}</div>}
+      {error && <div className="font-medium">error: {error}</div>}
     </div>
   );
 }

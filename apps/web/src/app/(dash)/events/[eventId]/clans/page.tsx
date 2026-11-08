@@ -8,7 +8,7 @@ import { api, errorMessage } from '@/lib/api';
 import { useClans } from '@/lib/queries';
 import { Button, Card, ErrorText, Field, Input } from '@/components/ui';
 
-const PALETTE = ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#a855f7', '#f97316', '#14b8a6', '#ec4899'];
+const PALETTE = ['#1b46c2', '#fdfcf8', '#091843', '#f2b705', '#2fbf71', '#ff7a1a', '#a855f7', '#14b8a6'];
 
 export default function ClansPage() {
   const { eventId } = useParams<{ eventId: string }>();
@@ -44,73 +44,81 @@ export default function ClansPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <Card title="Add clan">
-        <form onSubmit={add} className="grid gap-3 sm:grid-cols-[1fr_auto_10rem_auto] sm:items-end">
-          <Field label="Name">
-            <Input required value={name} onChange={(e) => setName(e.target.value)} />
+    <div className="space-y-10">
+      <Card title="new clan">
+        <form onSubmit={add} className="grid gap-4 sm:grid-cols-[1fr_5rem_10rem_auto] sm:items-end">
+          <Field label="name">
+            <Input required value={name} onChange={(e) => setName(e.target.value)} placeholder="titans" />
           </Field>
-          <Field label="Colour">
-            <Input type="color" className="h-10 w-16 p-1" value={color} onChange={(e) => setColor(e.target.value)} />
+          <Field label="colour">
+            <Input type="color" value={color} onChange={(e) => setColor(e.target.value)} />
           </Field>
-          <Field label="Capacity">
-            <Input type="number" min={1} placeholder="Unlimited" value={capacity} onChange={(e) => setCapacity(e.target.value)} />
+          <Field label="capacity">
+            <Input type="number" min={1} placeholder="unlimited" value={capacity} onChange={(e) => setCapacity(e.target.value)} />
           </Field>
-          <Button type="submit">Add</Button>
+          <Button type="submit">add</Button>
         </form>
-        <p className="mt-3 text-xs text-slate-500">
-          Clans are assigned by the server when a participant checks in. With the balanced strategy the next participant
-          joins the smallest clan that still has space.
+        <p className="mt-5 text-xs leading-relaxed tracking-[0.06em] text-dim">
+          the server assigns clans as people check in. balanced mode puts each new arrival in the smallest clan that still
+          has room.
         </p>
       </Card>
       <ErrorText>{error}</ErrorText>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {clans.data?.map((c) => <ClanCard key={c.id} clan={c} eventId={eventId} run={run} />)}
-      </div>
+      <ul className="rows">
+        {clans.data?.map((c) => <ClanRow key={c.id} clan={c} eventId={eventId} run={run} />)}
+      </ul>
+      {clans.data?.length === 0 && <p className="heading py-10 text-center text-sm">no clans yet</p>}
     </div>
   );
 }
 
-function ClanCard({ clan, eventId, run }: { clan: ClanDto; eventId: string; run: (fn: () => Promise<unknown>) => Promise<void> }) {
+function ClanRow({ clan, eventId, run }: { clan: ClanDto; eventId: string; run: (fn: () => Promise<unknown>) => Promise<void> }) {
   const [capacity, setCapacity] = useState(clan.capacity?.toString() ?? '');
   const path = `/events/${eventId}/clans/${clan.id}`;
   return (
-    <Card>
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+    <li className="strip grid gap-4 px-1 py-5 sm:grid-cols-[1fr_auto] sm:items-center">
+      <div className="flex items-center gap-4">
+        <label className="relative size-9 shrink-0 cursor-pointer rounded-full border border-fg" style={{ background: clan.color }}>
+          <span className="sr-only">colour</span>
           <input
             type="color"
-            aria-label="Colour"
-            className="size-6 cursor-pointer rounded"
+            className="absolute inset-0 cursor-pointer opacity-0"
             defaultValue={clan.color}
             onBlur={(e) => e.target.value !== clan.color && run(() => api(path, { method: 'PATCH', body: { color: e.target.value } }))}
           />
-          <span className="font-semibold">{clan.name}</span>
+        </label>
+        <div>
+          <div className="keep-case text-[26px] font-medium leading-tight tracking-[0.04em]">{clan.name}</div>
+          <div className="text-sm tabular-nums tracking-[0.1em] text-dim">
+            {clan.memberCount} member{clan.memberCount === 1 ? '' : 's'}
+            {clan.capacity ? ` of ${clan.capacity}` : ''}
+          </div>
         </div>
-        <span className="text-sm tabular-nums text-slate-500">
-          {clan.memberCount} member{clan.memberCount === 1 ? '' : 's'}
-        </span>
       </div>
-      <div className="mt-3 flex items-end gap-2">
-        <Field label="Capacity">
-          <Input type="number" min={1} placeholder="Unlimited" value={capacity} onChange={(e) => setCapacity(e.target.value)} />
-        </Field>
-        <Button
-          variant="secondary"
-          onClick={() => run(() => api(path, { method: 'PATCH', body: { capacity: capacity ? Number(capacity) : null } }))}
-        >
-          Save
+      <div className="flex items-end gap-3">
+        <Input
+          aria-label="capacity"
+          type="number"
+          min={1}
+          placeholder="unlimited"
+          className="!w-28"
+          value={capacity}
+          onChange={(e) => setCapacity(e.target.value)}
+        />
+        <Button size="sm" onClick={() => run(() => api(path, { method: 'PATCH', body: { capacity: capacity ? Number(capacity) : null } }))}>
+          save
         </Button>
         <Button
+          size="sm"
           variant="danger"
           onClick={() =>
             confirm(`Delete ${clan.name}? Its ${clan.memberCount} members will become unassigned.`) &&
             run(() => api(path, { method: 'DELETE' }))
           }
         >
-          Delete
+          delete
         </Button>
       </div>
-    </Card>
+    </li>
   );
 }

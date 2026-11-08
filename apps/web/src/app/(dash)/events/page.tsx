@@ -11,8 +11,6 @@ import { keys, useEvents } from '@/lib/queries';
 import { Badge, Button, Card, ErrorText } from '@/components/ui';
 import { EventForm, type EventFormValues } from '@/components/event-form';
 
-const STATUS_COLOR = { draft: '#64748b', active: '#16a34a', closed: '#b45309' } as const;
-
 export default function EventsPage() {
   const events = useEvents();
   const qc = useQueryClient();
@@ -32,40 +30,45 @@ export default function EventsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Events</h1>
-        <Button onClick={() => setCreating((v) => !v)}>{creating ? 'Cancel' : 'New event'}</Button>
+    <div className="space-y-10">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 className="display text-[clamp(56px,13vw,128px)]">events</h1>
+        <Button variant={creating ? 'ghost' : 'primary'} onClick={() => setCreating((v) => !v)}>
+          {creating ? 'cancel' : 'new event'}
+        </Button>
       </div>
 
       {creating && (
-        <Card title="Create event">
-          <EventForm submitLabel="Create event" onSubmit={create} />
-          <div className="mt-3">
+        <Card title="new event">
+          <EventForm submitLabel="create event" onSubmit={create} />
+          <div className="mt-4">
             <ErrorText>{error}</ErrorText>
           </div>
         </Card>
       )}
 
-      {events.isLoading && <p className="text-sm text-slate-500">Loading…</p>}
-      {events.data?.length === 0 && !creating && <p className="text-sm text-slate-500">No events yet. Create one to get started.</p>}
+      {events.isLoading && <p className="heading text-center text-sm">loading</p>}
+      {events.data?.length === 0 && !creating && (
+        <p className="heading py-16 text-center text-sm">no events yet. create one to get started.</p>
+      )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {events.data?.map((e) => (
-          <Link key={e.id} href={`/events/${e.id}`} className="block">
-            <Card className="h-full transition hover:border-indigo-400">
-              <div className="flex items-start justify-between gap-2">
-                <h2 className="font-semibold">{e.name}</h2>
-                <Badge color={STATUS_COLOR[e.status]}>{e.status}</Badge>
-              </div>
-              <p className="mt-1 text-sm text-slate-500">{e.venueName ?? `${e.latitude.toFixed(5)}, ${e.longitude.toFixed(5)}`}</p>
-              <p className="mt-3 text-xs text-slate-500">
-                Check-in {fmtDateTime(e.checkinOpensAt, e.timezone)} to {fmtDateTime(e.checkinClosesAt, e.timezone)}
-              </p>
-            </Card>
-          </Link>
-        ))}
-      </div>
+      {!!events.data?.length && (
+        <ul className="rows">
+          {events.data.map((e) => (
+            <li key={e.id} className="strip">
+              <Link href={`/events/${e.id}`} className="grid grid-cols-[1fr_auto] items-center gap-6 px-1 py-5">
+                <span className="min-w-0">
+                  <span className="keep-case block truncate text-[22px] font-medium tracking-[0.05em]">{e.name}</span>
+                  <span className="mt-1 block truncate text-sm tracking-[0.06em] text-dim">
+                    {e.venueName ?? `${e.latitude.toFixed(5)}, ${e.longitude.toFixed(5)}`} · {fmtDateTime(e.checkinOpensAt, e.timezone)}
+                  </span>
+                </span>
+                <Badge on={e.status === 'active'}>{e.status}</Badge>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

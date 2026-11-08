@@ -38,18 +38,18 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <Card title="Event configuration">
-        {event.data && <EventForm key={event.data.updatedAt} event={event.data} submitLabel="Save changes" onSubmit={save} />}
+    <div className="space-y-10">
+      <Card title="event">
+        {event.data && <EventForm key={event.data.updatedAt} event={event.data} submitLabel="save changes" onSubmit={save} />}
         <div className="mt-3 space-y-2">
           <ErrorText>{error}</ErrorText>
-          {saved && <p className="text-sm text-emerald-600">Saved.</p>}
+          {saved && <p className="notice">saved.</p>}
         </div>
       </Card>
       <Organizers eventId={eventId} />
-      <Card title="Danger zone">
+      <Card title="danger zone">
         <Button variant="danger" onClick={remove}>
-          Delete event
+          delete event
         </Button>
       </Card>
     </div>
@@ -72,32 +72,32 @@ function Organizers({ eventId }: { eventId: string }) {
     }
   }
   return (
-    <Card title="Organizers">
-      <ul className="mb-3 divide-y divide-slate-100 text-sm dark:divide-slate-800">
+    <Card title="organizers">
+      <ul className="rows mb-5 text-sm">
         {list.data?.map((o) => (
-          <li key={o.id} className="flex items-center justify-between py-2">
+          <li key={o.id} className="flex items-center justify-between gap-3 py-2">
             <span>
-              {o.email} <span className="text-slate-500">({o.role})</span>
+              <span className="keep-case">{o.email}</span> <span className="text-dim">({o.role})</span>
             </span>
-            <Button variant="ghost" onClick={() => run(() => api(`/events/${eventId}/organizers/${o.id}`, { method: 'DELETE' }))}>
-              Remove
+            <Button size="sm" variant="ghost" onClick={() => run(() => api(`/events/${eventId}/organizers/${o.id}`, { method: 'DELETE' }))}>
+              remove
             </Button>
           </li>
         ))}
       </ul>
       <form
-        className="flex gap-2"
+        className="flex items-end gap-3"
         onSubmit={(e) => {
           e.preventDefault();
           void run(() => api(`/events/${eventId}/organizers`, { method: 'POST', body: { email } })).then(() => setEmail(''));
         }}
       >
         <Input type="email" required placeholder="organizer@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <Button type="submit" variant="secondary">
-          Add
+        <Button type="submit">
+          add
         </Button>
       </form>
-      <p className="mt-2 text-xs text-slate-500">The person needs an existing organizer account.</p>
+      <p className="mt-3 text-xs tracking-[0.06em] text-dim">they need an existing organizer account.</p>
       <div className="mt-2">
         <ErrorText>{error}</ErrorText>
       </div>
