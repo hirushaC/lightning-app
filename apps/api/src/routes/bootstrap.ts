@@ -18,17 +18,18 @@ const completeSchema = z.object({
 });
 
 /**
- * First-run setup. While no organizer or admin exists, the address in BOOTSTRAP_ADMIN_EMAIL can
- * prove ownership with an emailed code and choose a password, creating the first admin. Once any
- * organizer exists these endpoints refuse, so the flow cannot be used to take over an account.
+ * First-run setup. While no admin exists, the address in BOOTSTRAP_ADMIN_EMAIL can
+ * prove ownership with an emailed code and choose a password, creating the first admin. Once an
+ * admin exists these endpoints refuse, so the flow cannot be used to take over an account.
  */
 export async function bootstrapRoutes(app: FastifyInstance, ctx: AppContext) {
   const limit = { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } };
 
   async function available() {
     if (!ctx.config.bootstrapAdminEmail) return false;
-    const staff = await ctx.db.query.users.findFirst({ where: inArray(users.role, ['admin', 'organizer']), columns: { id: true } });
-    return !staff;
+    // Open until an admin exists, so demo or invited organizers do not lock the owner out.
+    const admin = await ctx.db.query.users.findFirst({ where: inArray(users.role, ['admin']), columns: { id: true } });
+    return !admin;
   }
 
   app.get('/auth/bootstrap', async () => ({ available: await available() }));
