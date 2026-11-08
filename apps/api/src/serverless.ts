@@ -4,13 +4,14 @@
  * the standalone server. Differences: no long-lived worker (Sheets sync runs after requests and on
  * a cron), and live updates use one Postgres LISTEN connection per open dashboard stream.
  */
+import { timingSafeEqual } from 'node:crypto';
 import pg from 'pg';
 import type { FastifyInstance } from 'fastify';
 import type { LiveEventMessage } from '@lightning/shared';
 import { buildApp } from './app';
 import { createMailer } from './auth/mailer';
 import { ensureJwtSecret } from './secrets';
-import { loadConfig, type AppConfig } from './config';
+import { configWarnings, loadConfig, type AppConfig } from './config';
 import { createDb, type Db } from './db/client';
 import { pgConfig } from './db/connection';
 import { LIVE_CHANNEL } from './services/realtime';
@@ -35,6 +36,7 @@ async function init(): Promise<Runtime> {
   if (config.env === 'production' && !config.smtpUrl && !config.allowConsoleMail) {
     throw new Error('SMTP_URL is required in production (or set ALLOW_CONSOLE_MAIL=true to log codes)');
   }
+  for (const w of configWarnings(config)) console.warn(`[config] ${w}`);
   const mailer = createMailer(config.smtpUrl, config.mailFrom, (m) => console.log(m));
   const app = await buildApp({ config, db, mailer, sheets, realtime: null }, { logger: true });
   await app.ready();
@@ -79,6 +81,10 @@ export async function handleApiRequest(req: Request, opts: HandleOptions = {}): 
   const remoteAddress =
     (trustProxy && (req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim())) || '127.0.0.1';
 
+  // Fastify must not read client-controlled forwarding headers: the IP above is the only source.
+  delete headers['x-forwarded-for'];
+  delete headers['x-real-ip'];
+
   const res = await rt.app.inject({
     method: req.method as 'GET',
     url: url.pathname + url.search,
@@ -109,14 +115,21 @@ export async function handleApiRequest(req: Request, opts: HandleOptions = {}): 
   return new Response(noBody ? null : new Uint8Array(res.rawPayload), { status: res.statusCode, headers: out });
 }
 
-/** Scheduled Sheets export/import. Vercel Cron sends `Authorization: Bearer $CRON_SECRET`. */
+/**
+ * Scheduled Sheets export/import. Vercel Cron sends `Authorization: Bearer $CRON_SECRET`.
+ * In production the secret is mandatory: with no CRON_SECRET set, every call is refused.
+ */
 export async function handleCron(req: Request): Promise<Response> {
   if (!process.env.DATABASE_URL) return notConfigured();
   const secret = process.env.CRON_SECRET;
-  if (secret && req.headers.get('authorization') !== `Bearer ${secret}`) return new Response('Unauthorized', { status: 401 });
+  const production = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
+  if (secret || production) {
+    const given = Buffer.from(req.headers.get('authorization') ?? '');
+    const want = Buffer.from(`Bearer ${secret ?? ''}`);
+    const ok = !!secret && given.length === want.length && timingSafeEqual(given, want);
+    if (!ok) return new Response('Unauthorized', { status: 401 });
+  }
   const rt = await getRuntime();
-  // Without CRON_SECRET the endpoint is public but harmless: it only runs due sync work, at most once a minute.
-  if (!secret && Date.now() - rt.lastTick < TICK_EVERY_MS) return Response.json({ ok: true, skipped: true });
   await rt.worker.tick();
   rt.lastTick = Date.now();
   return Response.json({ ok: true });

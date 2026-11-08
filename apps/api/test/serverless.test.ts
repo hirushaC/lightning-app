@@ -47,6 +47,21 @@ describe('serverless adapter', () => {
     expect(anon.status).toBe(401);
   });
 
+  it('refuses the cron endpoint in production when no secret is configured', async () => {
+    const { handleCron } = await import('../src/serverless');
+    const saved = process.env.CRON_SECRET;
+    delete process.env.CRON_SECRET;
+    process.env.VERCEL = '1';
+    try {
+      expect((await handleCron(new Request('https://app.example/api/cron/sheets'))).status).toBe(401);
+      const empty = new Request('https://app.example/api/cron/sheets', { headers: { authorization: 'Bearer ' } });
+      expect((await handleCron(empty)).status).toBe(401);
+    } finally {
+      process.env.CRON_SECRET = saved;
+      delete process.env.VERCEL;
+    }
+  });
+
   it('protects the cron endpoint', async () => {
     const { handleCron } = await import('../src/serverless');
     expect((await handleCron(new Request('https://app.example/api/cron/sheets'))).status).toBe(401);

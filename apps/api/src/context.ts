@@ -3,6 +3,7 @@ import type { Db } from './db/client';
 import type { Mailer } from './auth/mailer';
 import { OtpService } from './auth/otp';
 import { TokenService } from './auth/tokens';
+import { AccountLockout, RateLimiter } from './services/ratelimit';
 import type { RealtimeHub } from './services/realtime';
 import type { SheetsGateway } from './services/sheets/gateway';
 
@@ -17,9 +18,22 @@ export interface AppDeps {
 export interface AppContext extends AppDeps {
   tokens: TokenService;
   otp: OtpService;
+  limiter: RateLimiter;
+  /** Failed organiser password attempts per account. */
+  loginLockout: AccountLockout;
+  /** Wrong sign-in codes per email address. */
+  otpLockout: AccountLockout;
 }
 
 export function buildContext(deps: AppDeps): AppContext {
   if (!deps.config.jwtSecret) throw new Error('No token signing key: set JWT_SECRET or call ensureJwtSecret first');
-  return { ...deps, tokens: new TokenService(deps.db, deps.config), otp: new OtpService(deps.db, deps.config, deps.mailer) };
+  const limiter = new RateLimiter(deps.db);
+  return {
+    ...deps,
+    tokens: new TokenService(deps.db, deps.config),
+    otp: new OtpService(deps.db, deps.config, deps.mailer),
+    limiter,
+    loginLockout: new AccountLockout(limiter, 'login', 8, 15 * 60),
+    otpLockout: new AccountLockout(limiter, 'otp', 10, 15 * 60),
+  };
 }

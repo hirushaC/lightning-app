@@ -5,6 +5,7 @@ import type { AppContext } from '../context';
 import { checkIns, clanAssignments, clans, events, participants } from '../db/schema';
 import { notFound } from '../errors';
 import { requireUser } from '../http/auth';
+import { ipLimit, userLimit } from '../services/ratelimit';
 import { isCheckInWindowOpen, proximityCheckIn, toCheckInDto } from '../services/checkin';
 
 type EventParams = { Params: { eventId: string } };
@@ -69,11 +70,7 @@ export async function meRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.post<EventParams>(
     '/me/events/:eventId/check-in',
-    {
-      config: {
-        rateLimit: { max: 30, timeWindow: '1 minute', keyGenerator: (req) => req.user?.id ?? req.ip },
-      },
-    },
+    { preHandler: [ipLimit(ctx.limiter, 'check-in', 60, 60), userLimit(ctx.limiter, 'check-in', 30, 60)] },
     async (req) => {
       const user = requireUser(req);
       return proximityCheckIn(ctx.db, {

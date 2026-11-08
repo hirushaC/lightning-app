@@ -7,6 +7,7 @@ import { AppError } from '../errors';
 import { hashPassword } from '../auth/crypto';
 import { isWebClient, setAuthCookies } from '../http/auth';
 import { parse } from '../http/validate';
+import { ipLimit, tooManyRequests } from '../services/ratelimit';
 
 const email = z.email().transform((v) => v.trim().toLowerCase());
 const requestSchema = z.object({ email });
@@ -23,7 +24,7 @@ const completeSchema = z.object({
  * admin exists these endpoints refuse, so the flow cannot be used to take over an account.
  */
 export async function bootstrapRoutes(app: FastifyInstance, ctx: AppContext) {
-  const limit = { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } };
+  const limit = (name: string) => ({ preHandler: ipLimit(ctx.limiter, `bootstrap-${name}`, 5, 60) });
 
   async function available() {
     if (!ctx.config.bootstrapAdminEmail) return false;
@@ -34,7 +35,7 @@ export async function bootstrapRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.get('/auth/bootstrap', async () => ({ available: await available() }));
 
-  app.post('/auth/bootstrap/request', limit, async (req) => {
+  app.post('/auth/bootstrap/request', limit('request'), async (req) => {
     const body = parse(requestSchema, req.body);
     if ((await available()) && body.email === ctx.config.bootstrapAdminEmail) {
       const { devCode } = await ctx.otp.request(body.email, { allowUnknown: true });
@@ -43,12 +44,19 @@ export async function bootstrapRoutes(app: FastifyInstance, ctx: AppContext) {
     return { ok: true };
   });
 
-  app.post('/auth/bootstrap/complete', limit, async (req, reply) => {
+  app.post('/auth/bootstrap/complete', limit('complete'), async (req, reply) => {
     const body = parse(completeSchema, req.body);
     if (!(await available()) || body.email !== ctx.config.bootstrapAdminEmail) {
       throw new AppError(403, 'bootstrap_closed', 'Setup is not available');
     }
-    await ctx.otp.consume(body.email, body.code);
+    const lock = await ctx.limiter.peek(`acct:bootstrap:${body.email}`, 10, 900);
+    if (!lock.allowed) throw tooManyRequests(lock.retryAfterSec);
+    try {
+      await ctx.otp.consume(body.email, body.code);
+    } catch (err) {
+      await ctx.limiter.hit(`acct:bootstrap:${body.email}`, 10, 900);
+      throw err;
+    }
     const [user] = await ctx.db
       .insert(users)
       .values({ email: body.email, name: body.name ?? null, role: 'admin', passwordHash: await hashPassword(body.password) })

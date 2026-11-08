@@ -1,6 +1,5 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
-import rateLimit from '@fastify/rate-limit';
 import { buildContext, type AppDeps } from './context';
 import { AppError } from './errors';
 import { authenticate } from './http/auth';
@@ -22,7 +21,6 @@ export async function buildApp(deps: AppDeps, opts: { logger?: boolean } = {}): 
   });
 
   await app.register(cookie);
-  await app.register(rateLimit, { global: false });
 
   app.decorateRequest('user', null);
   app.addHook('onRequest', async (req) => {

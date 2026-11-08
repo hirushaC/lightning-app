@@ -93,3 +93,16 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     otpTtlMinutes: 10,
   };
 }
+
+/** Risky settings that are fine in development but should be loud in production. */
+export function configWarnings(config: AppConfig): string[] {
+  if (config.env !== 'production') return [];
+  const out: string[] = [];
+  if (config.demoEmailDomain) {
+    out.push(`DEMO_EMAIL_DOMAIN is set (${config.demoEmailDomain}): sign-in codes for that domain are returned in API responses. Remove it.`);
+  }
+  if (config.allowConsoleMail && !config.smtpUrl) {
+    out.push('ALLOW_CONSOLE_MAIL is on and SMTP_URL is unset: sign-in codes are written to the logs. Configure SMTP_URL.');
+  }
+  return out;
+}

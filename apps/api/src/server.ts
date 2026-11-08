@@ -1,4 +1,4 @@
-import { loadConfig } from './config';
+import { configWarnings, loadConfig } from './config';
 import { buildApp } from './app';
 import { createDb } from './db/client';
 import { runMigrations } from './db/migrate';
@@ -15,6 +15,7 @@ async function main() {
   const { db, pool } = createDb(config.databaseUrl);
   const resolved = await ensureJwtSecret(db, config);
   const sheets = config.googleServiceAccountJson ? createGoogleSheetsGateway(config.googleServiceAccountJson) : null;
+  for (const w of configWarnings(config)) console.warn(`[config] ${w}`);
   const logs: string[] = [];
   const mailer = createMailer(config.smtpUrl, config.mailFrom, (m) => (app ? app.log.info(m) : logs.push(m)));
   if (config.env === 'production' && !config.smtpUrl && !config.allowConsoleMail) {

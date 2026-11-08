@@ -15,7 +15,6 @@
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.2",
-    "@fastify/rate-limit": "^10.3.0",
     "@googleapis/sheets": "^18.1.2",
     "@lightning/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",

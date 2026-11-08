@@ -14,10 +14,10 @@ import {
   setAuthCookies,
 } from '../http/auth';
 import { parse } from '../http/validate';
-
-const authLimit = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } } });
+import { ipLimit, tooManyRequests } from '../services/ratelimit';
 
 export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
+  const authLimit = (name: string, max: number) => ({ preHandler: ipLimit(ctx.limiter, name, max, 60) });
   const dummyHash = await hashPassword('timing-equaliser');
 
   async function respondWithSession(
@@ -39,31 +39,45 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
   }
 
   /** Organizer sign-in (web dashboard). */
-  app.post('/auth/login', authLimit(10), async (req, reply) => {
+  app.post('/auth/login', authLimit('login', 10), async (req, reply) => {
     const { email, password } = parse(loginSchema, req.body);
+    await ctx.loginLockout.assertOpen(email);
     const user = await ctx.db.query.users.findFirst({ where: eq(users.email, email) });
     const ok = await verifyPassword(password, user?.passwordHash ?? dummyHash);
     if (!user || !ok || !user.passwordHash || (user.role !== 'organizer' && user.role !== 'admin')) {
+      await ctx.loginLockout.recordFailure(email);
       throw unauthorized('Invalid email or password');
     }
+    await ctx.loginLockout.clear(email);
     return respondWithSession(req, reply, await ctx.tokens.issuePair(user, req.headers['user-agent'] ?? null));
   });
 
   /** Participant sign-in step 1 (mobile): email a one-time code to a registered address. */
-  app.post('/auth/otp/request', authLimit(5), async (req) => {
+  app.post('/auth/otp/request', authLimit('otp-request', 5), async (req) => {
     const { email } = parse(otpRequestSchema, req.body);
+    // Per address, whether or not it is registered, so this cannot be used to flood someone's inbox.
+    const sent = await ctx.limiter.hit(`email:otp-request:${email}`, 5, 3600);
+    if (!sent.allowed) throw tooManyRequests(sent.retryAfterSec);
     const { devCode } = await ctx.otp.request(email);
     return { ok: true, message: 'If this email is registered, a code has been sent.', ...(devCode ? { devCode } : {}) };
   });
 
   /** Participant sign-in step 2. */
-  app.post('/auth/otp/verify', authLimit(10), async (req, reply) => {
+  app.post('/auth/otp/verify', authLimit('otp-verify', 10), async (req, reply) => {
     const { email, code } = parse(otpVerifySchema, req.body);
-    const user = await ctx.otp.verify(email, code);
+    await ctx.otpLockout.assertOpen(email);
+    let user;
+    try {
+      user = await ctx.otp.verify(email, code);
+    } catch (err) {
+      if (err instanceof AppError && err.statusCode === 401) await ctx.otpLockout.recordFailure(email);
+      throw err;
+    }
+    await ctx.otpLockout.clear(email);
     return respondWithSession(req, reply, await ctx.tokens.issuePair(user, req.headers['user-agent'] ?? null));
   });
 
-  app.post('/auth/refresh', authLimit(30), async (req, reply) => {
+  app.post('/auth/refresh', authLimit('refresh', 30), async (req, reply) => {
     const body = parse(refreshSchema, req.body);
     let presented = body.refreshToken;
     if (!presented && req.cookies[REFRESH_COOKIE]) {
@@ -88,7 +102,7 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   /** Organizer password change. Signs out every other session of the account. */
-  app.post('/auth/password', authLimit(10), async (req, reply) => {
+  app.post('/auth/password', authLimit('password', 10), async (req, reply) => {
     const user = requireUser(req);
     const { currentPassword, newPassword } = parse(changePasswordSchema, req.body);
     const row = await ctx.db.query.users.findFirst({ where: eq(users.id, user.id) });

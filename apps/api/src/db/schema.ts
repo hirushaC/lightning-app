@@ -249,6 +249,18 @@ export const sheetConfigs = pgTable('sheet_configs', {
   updatedAt: tz('updated_at').notNull().defaultNow(),
 });
 
+/** Fixed-window counters for the Postgres-backed rate limiter (see services/ratelimit.ts). */
+export const rateLimits = pgTable(
+  'rate_limits',
+  {
+    key: text('key').notNull(),
+    windowStart: tz('window_start').notNull(),
+    count: integer('count').notNull().default(0),
+    expiresAt: tz('expires_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.key, t.windowStart] }), index('rate_limits_expires_idx').on(t.expiresAt)],
+);
+
 /** Server-generated settings, e.g. the token signing key when JWT_SECRET is not provided. */
 export const appSettings = pgTable('app_settings', {
   key: text('key').primaryKey(),

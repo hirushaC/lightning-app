@@ -47,7 +47,7 @@ export async function createHarness(): Promise<Harness> {
     JWT_SECRET: 'test-secret-test-secret-test-secret-123',
   });
   const { db, pool } = createDb(TEST_DB_URL);
-  await db.execute(sql`truncate users, events, otp_codes, refresh_tokens cascade`);
+  await db.execute(sql`truncate users, events, otp_codes, refresh_tokens, rate_limits cascade`);
   const sheets = new FakeSheets();
   const mail: Harness['mail'] = [];
   const app = await buildApp(
