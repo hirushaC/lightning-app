@@ -1,0 +1,77 @@
+import { z } from 'zod';
+
+const bool = z
+  .string()
+  .optional()
+  .transform((v) => v === 'true' || v === '1');
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().default(4000),
+  HOST: z.string().default('0.0.0.0'),
+  DATABASE_URL: z.string().min(1),
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+  WEB_ORIGINS: z.string().default('http://localhost:3000'),
+  COOKIE_SECURE: bool,
+  GOOGLE_SERVICE_ACCOUNT_JSON: z.string().optional(),
+  SHEETS_WORKER_ENABLED: z.string().optional().transform((v) => v !== 'false'),
+  SHEETS_WORKER_INTERVAL_MS: z.coerce.number().int().min(1000).default(5000),
+  SMTP_URL: z.string().optional(),
+  MAIL_FROM: z.string().default('Lightning <no-reply@example.com>'),
+  DEV_OTP_ECHO: bool,
+  CHECKIN_MAX_FIX_AGE_SECONDS: z.coerce.number().int().min(10).default(120),
+  TRUST_PROXY: bool,
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+export interface AppConfig {
+  env: Env['NODE_ENV'];
+  port: number;
+  host: string;
+  databaseUrl: string;
+  jwtSecret: string;
+  webOrigins: string[];
+  cookieSecure: boolean;
+  googleServiceAccountJson: string | null;
+  sheetsWorkerEnabled: boolean;
+  sheetsWorkerIntervalMs: number;
+  smtpUrl: string | null;
+  mailFrom: string;
+  /** Only ever true outside production. */
+  devOtpEcho: boolean;
+  maxFixAgeSeconds: number;
+  trustProxy: boolean;
+  accessTokenTtlSeconds: number;
+  refreshTokenTtlDays: number;
+  otpTtlMinutes: number;
+}
+
+export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
+  const parsed = envSchema.safeParse(source);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('\n');
+    throw new Error(`Invalid environment configuration:\n${issues}`);
+  }
+  const e = parsed.data;
+  return {
+    env: e.NODE_ENV,
+    port: e.PORT,
+    host: e.HOST,
+    databaseUrl: e.DATABASE_URL,
+    jwtSecret: e.JWT_SECRET,
+    webOrigins: e.WEB_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),
+    cookieSecure: e.COOKIE_SECURE || e.NODE_ENV === 'production',
+    googleServiceAccountJson: e.GOOGLE_SERVICE_ACCOUNT_JSON || null,
+    sheetsWorkerEnabled: e.SHEETS_WORKER_ENABLED,
+    sheetsWorkerIntervalMs: e.SHEETS_WORKER_INTERVAL_MS,
+    smtpUrl: e.SMTP_URL || null,
+    mailFrom: e.MAIL_FROM,
+    devOtpEcho: e.DEV_OTP_ECHO && e.NODE_ENV !== 'production',
+    maxFixAgeSeconds: e.CHECKIN_MAX_FIX_AGE_SECONDS,
+    trustProxy: e.TRUST_PROXY,
+    accessTokenTtlSeconds: 15 * 60,
+    refreshTokenTtlDays: 30,
+    otpTtlMinutes: 10,
+  };
+}

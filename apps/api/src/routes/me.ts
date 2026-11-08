@@ -1,0 +1,87 @@
+import { and, eq, inArray, isNull } from 'drizzle-orm';
+import type { FastifyInstance } from 'fastify';
+import type { MyEventDto } from '@lightning/shared';
+import type { AppContext } from '../context';
+import { checkIns, clanAssignments, clans, events, participants } from '../db/schema';
+import { notFound } from '../errors';
+import { requireUser } from '../http/auth';
+import { isCheckInWindowOpen, proximityCheckIn, toCheckInDto } from '../services/checkin';
+
+type EventParams = { Params: { eventId: string } };
+
+/**
+ * Participant-facing endpoints. A participant only ever sees registrations that match the
+ * email address they verified, so there is no way to read or act on someone else's data.
+ */
+export async function meRoutes(app: FastifyInstance, ctx: AppContext) {
+  async function myEvents(email: string, eventId?: string): Promise<MyEventDto[]> {
+    const conds = [eq(participants.email, email)];
+    if (eventId) conds.push(eq(participants.eventId, eventId));
+    const rows = await ctx.db
+      .select({ p: participants, e: events, c: checkIns, clan: { id: clans.id, name: clans.name, color: clans.color } })
+      .from(participants)
+      .innerJoin(events, eq(events.id, participants.eventId))
+      .leftJoin(checkIns, and(eq(checkIns.participantId, participants.id), isNull(checkIns.revokedAt)))
+      .leftJoin(
+        clanAssignments,
+        and(eq(clanAssignments.participantId, participants.id), eq(clanAssignments.eventId, participants.eventId)),
+      )
+      .leftJoin(clans, eq(clans.id, clanAssignments.clanId))
+      .where(and(...conds, inArray(events.status, ['active', 'closed'])));
+    const now = new Date();
+    return rows.map(({ p, e, c, clan }) => ({
+      event: {
+        id: e.id,
+        name: e.name,
+        description: e.description,
+        venueName: e.venueName,
+        latitude: e.latitude,
+        longitude: e.longitude,
+        checkinRadiusM: e.checkinRadiusM,
+        maxAccuracyM: e.maxAccuracyM,
+        wakeRadiusM: e.wakeRadiusM,
+        checkinOpensAt: e.checkinOpensAt.toISOString(),
+        checkinClosesAt: e.checkinClosesAt.toISOString(),
+        status: e.status,
+        timezone: e.timezone,
+      },
+      participant: { id: p.id, fullName: p.fullName, email: p.email },
+      checkIn: c ? toCheckInDto(c) : null,
+      clan: clan?.id ? { id: clan.id, name: clan.name!, color: clan.color! } : null,
+      checkInOpen: !c && isCheckInWindowOpen(e, now),
+      serverTime: now.toISOString(),
+    }));
+  }
+
+  app.get('/me/events', async (req) => {
+    const user = requireUser(req);
+    const list = await myEvents(user.email);
+    list.sort((a, b) => a.event.checkinOpensAt.localeCompare(b.event.checkinOpensAt));
+    return { events: list };
+  });
+
+  app.get<EventParams>('/me/events/:eventId', async (req) => {
+    const user = requireUser(req);
+    const [item] = await myEvents(user.email, req.params.eventId);
+    if (!item) throw notFound('Registration');
+    return item;
+  });
+
+  app.post<EventParams>(
+    '/me/events/:eventId/check-in',
+    {
+      config: {
+        rateLimit: { max: 30, timeWindow: '1 minute', keyGenerator: (req) => req.user?.id ?? req.ip },
+      },
+    },
+    async (req) => {
+      const user = requireUser(req);
+      return proximityCheckIn(ctx.db, {
+        eventId: req.params.eventId,
+        user,
+        input: req.body as never,
+        policy: { maxFixAgeSeconds: ctx.config.maxFixAgeSeconds },
+      });
+    },
+  );
+}

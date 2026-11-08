@@ -1,0 +1,48 @@
+import { loadConfig } from './config';
+import { buildApp } from './app';
+import { createDb } from './db/client';
+import { runMigrations } from './db/migrate';
+import { createMailer } from './auth/mailer';
+import { RealtimeHub } from './services/realtime';
+import { createGoogleSheetsGateway } from './services/sheets/gateway';
+import { SheetsWorker } from './services/sheets/worker';
+
+async function main() {
+  const config = loadConfig();
+  if (process.env.MIGRATE_ON_START !== 'false') await runMigrations(config.databaseUrl);
+
+  const { db, pool } = createDb(config.databaseUrl);
+  const sheets = config.googleServiceAccountJson ? createGoogleSheetsGateway(config.googleServiceAccountJson) : null;
+  const logs: string[] = [];
+  const mailer = createMailer(config.smtpUrl, config.mailFrom, (m) => (app ? app.log.info(m) : logs.push(m)));
+  if (config.env === 'production' && !config.smtpUrl) throw new Error('SMTP_URL is required in production');
+
+  let app: Awaited<ReturnType<typeof buildApp>> | undefined;
+  const realtime = new RealtimeHub(config.databaseUrl, {
+    error: (o, m) => app?.log.error(o, m),
+    info: (m) => app?.log.info(m),
+  });
+  app = await buildApp({ config, db, mailer, sheets, realtime });
+  await realtime.start();
+
+  const worker = new SheetsWorker(db, sheets, config.sheetsWorkerIntervalMs, app.log);
+  if (config.sheetsWorkerEnabled) worker.start();
+  if (!sheets) app.log.warn('GOOGLE_SERVICE_ACCOUNT_JSON not set: Google Sheets import/export is disabled');
+
+  const shutdown = async () => {
+    worker.stop();
+    await app!.close();
+    await realtime.stop();
+    await pool.end();
+    process.exit(0);
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+
+  await app.listen({ port: config.port, host: config.host });
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
