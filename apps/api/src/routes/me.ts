@@ -61,6 +61,19 @@ export async function meRoutes(app: FastifyInstance, ctx: AppContext) {
     return { events: list };
   });
 
+  /** Change marker for the runner's own page; same shape as the organiser one. */
+  app.get<EventParams>('/me/events/:eventId/version', async (req, reply) => {
+    const user = requireUser(req);
+    const [row] = await ctx.db
+      .select({ version: events.changeVersion })
+      .from(participants)
+      .innerJoin(events, eq(events.id, participants.eventId))
+      .where(and(eq(participants.email, user.email), eq(participants.eventId, req.params.eventId)));
+    if (!row) throw notFound('Registration');
+    reply.header('Cache-Control', 'no-store');
+    return { version: row.version };
+  });
+
   app.get<EventParams>('/me/events/:eventId', async (req) => {
     const user = requireUser(req);
     const [item] = await myEvents(user.email, req.params.eventId);

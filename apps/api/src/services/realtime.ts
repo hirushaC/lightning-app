@@ -1,8 +1,9 @@
 import pg from 'pg';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { LiveEventMessage } from '@lightning/shared';
 import type { DbOrTx } from '../db/client';
 import { pgConfig } from '../db/connection';
+import { events } from '../db/schema';
 
 export const LIVE_CHANNEL = 'lightning_live';
 const CHANNEL = LIVE_CHANNEL;
@@ -12,6 +13,10 @@ const CHANNEL = LIVE_CHANNEL;
  * message is only delivered if the transaction commits, so dashboards never see phantom check-ins.
  */
 export async function notifyLive(db: DbOrTx, message: LiveEventMessage) {
+  // The change counter is what browsers poll (GET .../version); Sheets status churn does not count.
+  if (message.type !== 'sheet_status') {
+    await db.update(events).set({ changeVersion: sql`${events.changeVersion} + 1` }).where(eq(events.id, message.eventId));
+  }
   await db.execute(sql`select pg_notify(${CHANNEL}, ${JSON.stringify(message)})`);
 }
 

@@ -2,19 +2,16 @@
  * Runs the same Fastify app inside a serverless host (the Next.js deployment on Vercel).
  * Requests are forwarded with fastify.inject, so routes, auth and business rules are identical to
  * the standalone server. Differences: no long-lived worker (Sheets sync runs after requests and on
- * a cron), and live updates use one Postgres LISTEN connection per open dashboard stream.
+ * a cron), and live updates are cheap version polls (no database connection is held per viewer).
  */
 import { timingSafeEqual } from 'node:crypto';
-import pg from 'pg';
+import type pg from 'pg';
 import type { FastifyInstance } from 'fastify';
-import type { LiveEventMessage } from '@lightning/shared';
 import { buildApp } from './app';
 import { createMailer } from './auth/mailer';
 import { ensureJwtSecret } from './secrets';
 import { configWarnings, loadConfig, type AppConfig } from './config';
 import { createDb, type Db } from './db/client';
-import { pgConfig } from './db/connection';
-import { LIVE_CHANNEL } from './services/realtime';
 import { createGoogleSheetsGateway } from './services/sheets/gateway';
 import { SheetsWorker } from './services/sheets/worker';
 
@@ -133,81 +130,4 @@ export async function handleCron(req: Request): Promise<Response> {
   await rt.worker.tick();
   rt.lastTick = Date.now();
   return Response.json({ ok: true });
-}
-
-/**
- * Server-Sent Events for one event. Authorization reuses the API route for the event, then a
- * dedicated LISTEN connection streams hints until `maxMs`; the browser reconnects automatically.
- * LISTEN needs a session-mode connection (DATABASE_LISTEN_URL), not a transaction pooler.
- */
-export async function handleLiveStream(req: Request, eventId: string, maxMs = 280_000): Promise<Response> {
-  const url = new URL(req.url);
-  const probe = await handleApiRequest(new Request(new URL(`/api/v1/events/${encodeURIComponent(eventId)}`, url), { headers: req.headers }));
-  if (!probe.ok) return probe;
-
-  const rt = await getRuntime();
-  const listenUrl = process.env.DATABASE_LISTEN_URL ?? rt.config.databaseUrl;
-  const client = new pg.Client(pgConfig(listenUrl));
-  try {
-    await client.connect();
-    await client.query(`LISTEN ${LIVE_CHANNEL}`);
-  } catch (err) {
-    rt.app.log.error({ err }, 'live stream unavailable');
-    await client.end().catch(() => undefined);
-    return Response.json({ error: { code: 'realtime_unavailable', message: 'Live updates unavailable' } }, { status: 503 });
-  }
-
-  const encoder = new TextEncoder();
-  let cleanup = () => {};
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      const send = (text: string) => {
-        try {
-          controller.enqueue(encoder.encode(text));
-        } catch {
-          cleanup();
-        }
-      };
-      send('retry: 3000\n\n');
-      send(`event: ready\ndata: ${JSON.stringify({ eventId })}\n\n`);
-      client.on('notification', (n) => {
-        if (n.channel !== LIVE_CHANNEL || !n.payload) return;
-        try {
-          const msg = JSON.parse(n.payload) as LiveEventMessage;
-          if (msg.eventId === eventId) send(`data: ${n.payload}\n\n`);
-        } catch {
-          /* ignore malformed payloads */
-        }
-      });
-      client.on('error', () => cleanup());
-      const heartbeat = setInterval(() => send(': ping\n\n'), 25_000);
-      const deadline = setTimeout(() => cleanup(), maxMs);
-      let closed = false;
-      cleanup = () => {
-        if (closed) return;
-        closed = true;
-        clearInterval(heartbeat);
-        clearTimeout(deadline);
-        void client.end().catch(() => undefined);
-        try {
-          controller.close();
-        } catch {
-          /* already closed */
-        }
-      };
-      req.signal?.addEventListener('abort', () => cleanup());
-    },
-    cancel() {
-      cleanup();
-    },
-  });
-
-  return new Response(stream, {
-    headers: {
-      'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
-      Connection: 'keep-alive',
-      'X-Accel-Buffering': 'no',
-    },
-  });
 }

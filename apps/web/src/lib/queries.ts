@@ -12,8 +12,8 @@ import type {
 } from '@lightning/shared';
 import { api } from './api';
 
-/** Fallback polling interval; live updates normally arrive sooner over SSE. */
-export const POLL_MS = 15_000;
+/** Slow backstop only: the version poll in lib/live.ts triggers real refetches within seconds. */
+export const POLL_MS = 60_000;
 
 export const keys = {
   me: ['me'] as const,
@@ -60,7 +60,7 @@ export const useSheets = (id: string) =>
   useQuery({
     queryKey: keys.sheets(id),
     queryFn: () => api<{ sheets: SheetSyncStatusDto }>(`/events/${id}/sheets`).then((r) => r.sheets),
-    refetchInterval: POLL_MS,
+    refetchInterval: 15_000,
   });
 
 export const useAttempts = (id: string) =>

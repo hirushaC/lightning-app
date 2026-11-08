@@ -94,6 +94,8 @@ export const events = pgTable('events', {
   status: eventStatusEnum('status').notNull().default('draft'),
   clanStrategy: clanStrategyEnum('clan_strategy').notNull().default('balanced'),
   timezone: text('timezone').notNull().default('UTC'),
+  /** Bumped in the same transaction as every change dashboards care about; clients poll it cheaply. */
+  changeVersion: integer('change_version').notNull().default(0),
   createdById: uuid('created_by_id').references(() => users.id, { onDelete: 'set null' }),
   createdAt: createdAt(),
   updatedAt: tz('updated_at').notNull().defaultNow(),

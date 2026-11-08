@@ -1,8 +1,8 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { eventCreateSchema, eventUpdateSchema, organizerAddSchema, type CheckInAttemptDto } from '@lightning/shared';
 import type { AppContext } from '../context';
-import { checkInAttempts, eventOrganizers, events, participants, users } from '../db/schema';
+import { checkInAttempts, checkIns, eventOrganizers, events, participants, users } from '../db/schema';
 import { badRequest, notFound } from '../errors';
 import { requireOrganizer } from '../http/auth';
 import { parse } from '../http/validate';
@@ -70,6 +70,17 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext) {
     const event = await requireEventAccess(ctx.db, requireOrganizer(req), req.params.eventId);
     await ctx.db.delete(events).where(eq(events.id, event.id));
     return reply.status(204).send();
+  });
+
+  /** Cheap change marker: dashboards poll this and refetch only when `version` moves. */
+  app.get<IdParams>('/events/:eventId/version', async (req, reply) => {
+    const event = await requireEventAccess(ctx.db, requireOrganizer(req), req.params.eventId);
+    const [row] = await ctx.db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(checkIns)
+      .where(and(eq(checkIns.eventId, event.id), isNull(checkIns.revokedAt)));
+    reply.header('Cache-Control', 'no-store');
+    return { version: event.changeVersion, checkedIn: row?.n ?? 0 };
   });
 
   app.get<IdParams>('/events/:eventId/stats', async (req) => {

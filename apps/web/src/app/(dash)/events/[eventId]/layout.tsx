@@ -30,10 +30,10 @@ export default function EventLayout({ children }: { children: React.ReactNode })
           </Link>
           <span
             className="inline-flex items-center gap-2 text-xs font-medium tracking-[0.24em]"
-            title={live === 'live' ? 'receiving live updates' : 'live stream unavailable; refreshing every 15 seconds'}
+            title={live === 'offline' ? 'connection lost, retrying' : 'this page updates by itself'}
           >
             <span className={`dot !size-2 ${live === 'live' ? 'live-pulse bg-fg' : ''}`} />
-            {live === 'live' ? 'live' : live === 'connecting' ? 'connecting' : 'polling'}
+            {live === 'offline' ? 'offline' : 'live'}
           </span>
         </div>
         <h1 className="display keep-case mt-3 break-words text-[clamp(40px,9vw,96px)]">

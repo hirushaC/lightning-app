@@ -14,7 +14,7 @@ export default function RunnerHome() {
   const events = useQuery({
     queryKey: ['me', 'events'],
     queryFn: () => api<{ events: MyEventDto[] }>('/me/events').then((r) => r.events),
-    refetchInterval: 20_000,
+    refetchInterval: 60_000,
   });
   const first = events.data?.[0]?.participant.fullName.split(' ')[0];
 

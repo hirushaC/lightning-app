@@ -69,8 +69,8 @@ describe('serverless adapter', () => {
     expect(ok.status).toBe(200);
   });
 
-  it('streams live updates for authorized organizers only', async () => {
-    const { handleApiRequest, handleLiveStream } = await import('../src/serverless');
+  it('serves the change version to authorised organisers only and ignores spoofed forwarding headers', async () => {
+    const { handleApiRequest } = await import('../src/serverless');
     const login = await handleApiRequest(
       new Request('https://app.example/api/v1/auth/login', {
         method: 'POST',
@@ -88,16 +88,11 @@ describe('serverless adapter', () => {
       }),
     );
     const { event } = (await created.json()) as { event: { id: string } };
+    const versionUrl = `https://app.example/api/v1/events/${event.id}/version`;
 
-    expect((await handleLiveStream(new Request('https://app.example/x'), event.id)).status).toBe(401);
-
-    const res = await handleLiveStream(new Request('https://app.example/x', { headers: auth }), event.id, 3_000);
-    expect(res.headers.get('content-type')).toContain('text/event-stream');
-    const reader = res.body!.getReader();
-    const decoder = new TextDecoder();
-    let text = '';
-    while (!text.includes('event: ready')) text += decoder.decode((await reader.read()).value);
-
+    expect((await handleApiRequest(new Request(versionUrl))).status).toBe(401);
+    const read = async () => ((await (await handleApiRequest(new Request(versionUrl, { headers: auth }))).json()) as { version: number }).version;
+    const before = await read();
     await handleApiRequest(
       new Request(`https://app.example/api/v1/events/${event.id}/clans`, {
         method: 'POST',
@@ -105,8 +100,6 @@ describe('serverless adapter', () => {
         body: JSON.stringify({ name: 'Red' }),
       }),
     );
-    while (!text.includes('clans_changed')) text += decoder.decode((await reader.read()).value);
-    expect(text).toContain(event.id);
-    await reader.cancel();
+    expect(await read()).toBeGreaterThan(before);
   });
 });

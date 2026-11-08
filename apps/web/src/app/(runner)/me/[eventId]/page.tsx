@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { distanceMeters, type CheckInResultDto, type ClanRefDto, type MyEventDto } from '@lightning/shared';
 import { api, errorMessage } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
+import { useLiveRegistration } from '@/lib/live';
 import { Bolt } from '@/components/bolt';
 import { GlitchText } from '@/components/glitch';
 import { useLightning } from '@/components/lightning';
@@ -36,7 +37,8 @@ export default function RunnerEventPage() {
   const qc = useQueryClient();
   const strike = useLightning();
   const key = ['me', 'event', eventId];
-  const q = useQuery({ queryKey: key, queryFn: () => api<MyEventDto>(`/me/events/${eventId}`), refetchInterval: 15_000 });
+  const q = useQuery({ queryKey: key, queryFn: () => api<MyEventDto>(`/me/events/${eventId}`), refetchInterval: 60_000 });
+  useLiveRegistration(eventId);
   const data = q.data;
   const event = data?.event;
   const checkedIn = !!data?.checkIn;
