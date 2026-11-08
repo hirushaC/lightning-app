@@ -46,6 +46,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             lightning
           </Link>
           <nav className="flex items-center gap-1 text-sm">
+            {user.role === 'admin' && (
+              <Link href="/organisers" className="btn btn-ghost">
+                organisers
+              </Link>
+            )}
             <Link href="/me" className="btn btn-ghost hidden md:inline-flex">
               runner view
             </Link>
