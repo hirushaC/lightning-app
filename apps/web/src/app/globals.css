@@ -21,53 +21,56 @@
   --font-brand: "Lightning Brand", var(--font-fredoka), "Fredoka", ui-rounded, system-ui, sans-serif;
 }
 
-:root {
-  color-scheme: dark;
-  background: var(--color-bg);
-}
+/* Element resets live in the base layer so component classes (.btn-solid etc.) can override them. */
+@layer base {
+  :root {
+    color-scheme: dark;
+    background: var(--color-bg);
+  }
 
-html,
-body {
-  min-height: 100%;
-}
+  html,
+  body {
+    min-height: 100%;
+  }
 
-body {
-  min-height: 100svh;
-  margin: 0;
-  /* Transparent so the grain layer (body::before, z-index -1) shows; the root paints the red. */
-  background: transparent;
-  color: var(--color-fg);
-  font-family: var(--font-brand);
-  font-weight: 400;
-  text-transform: lowercase;
-  letter-spacing: 0.02em;
-  -webkit-font-smoothing: antialiased;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
+  body {
+    min-height: 100svh;
+    margin: 0;
+    /* Transparent so the grain layer (body::before, z-index -1) shows; the root paints the red. */
+    background: transparent;
+    color: var(--color-fg);
+    font-family: var(--font-brand);
+    font-weight: 400;
+    text-transform: lowercase;
+    letter-spacing: 0.02em;
+    -webkit-font-smoothing: antialiased;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-  color: inherit;
-  letter-spacing: inherit;
-}
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+  }
 
-:focus-visible {
-  outline: 1px solid var(--color-fg);
-  outline-offset: 4px;
-}
+  :focus-visible {
+    outline: 1px solid var(--color-fg);
+    outline-offset: 4px;
+  }
 
-::selection {
-  background: var(--color-fg);
-  color: var(--color-bg);
-}
+  ::selection {
+    background: var(--color-fg);
+    color: var(--color-bg);
+  }
 
-option {
-  background: var(--color-fg);
-  color: var(--color-ink);
+  option {
+    background: var(--color-fg);
+    color: var(--color-ink);
+  }
 }
 
 /* Data people typed (names, emails, form answers) keeps its original case. */
@@ -367,36 +370,6 @@ option {
   }
 }
 
-/* Full-screen flash that accompanies a strike. */
-.lightning-flash {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  pointer-events: none;
-  background: radial-gradient(120% 90% at var(--fx, 50%) 0%, rgb(255 255 255 / 0.85), rgb(253 252 248 / 0.25) 45%, transparent 80%);
-  opacity: 0;
-}
-.lightning-flash.on {
-  animation: flash 0.55s steps(1, end);
-}
-@keyframes flash {
-  0% {
-    opacity: 0.55;
-  }
-  12% {
-    opacity: 0;
-  }
-  22% {
-    opacity: 0.35;
-  }
-  34% {
-    opacity: 0.08;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
 /* The bolt mark crackles on hover and while things are loading. */
 .bolt-mark {
   filter: drop-shadow(0 0 0 rgb(255 255 255 / 0));
@@ -540,8 +513,7 @@ a:hover .bolt-mark,
   a:hover .bolt-mark,
   .bolt-mark.charging,
   .glitch.glitching::before,
-  .glitch.glitching::after,
-  .lightning-flash.on {
+  .glitch.glitching::after {
     animation: none;
   }
   .btn:hover:not(:disabled)::after {

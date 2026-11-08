@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/queries';
 import { Bolt } from '@/components/bolt';
-import { LightningProvider } from '@/components/lightning';
+import { EffectsToggle, LightningProvider } from '@/components/lightning';
 
 /** The runner side of the portal. Any signed-in account can see its own registrations here. */
 export default function RunnerLayout({ children }: { children: React.ReactNode }) {
@@ -36,7 +36,7 @@ export default function RunnerLayout({ children }: { children: React.ReactNode }
 
   const staff = user.role === 'organizer' || user.role === 'admin';
   return (
-    <LightningProvider ambient={{ min: 14000, max: 26000, intensity: 0.6 }}>
+    <LightningProvider>
       <div className="min-h-svh">
         <header className="sticky top-0 z-20 bg-bg/60 backdrop-blur-md">
           <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
@@ -50,6 +50,7 @@ export default function RunnerLayout({ children }: { children: React.ReactNode }
                   dashboard
                 </Link>
               )}
+              <EffectsToggle />
               <button className="btn btn-ghost" onClick={logout}>
                 sign out
               </button>

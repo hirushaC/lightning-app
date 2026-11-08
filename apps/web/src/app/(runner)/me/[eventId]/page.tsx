@@ -102,9 +102,7 @@ export default function RunnerEventPage() {
         },
       });
       if (r.outcome === 'checked_in' || r.outcome === 'already_checked_in') {
-        strike({ intensity: 1.6, x: 0.5, depth: 0.75 });
-        setTimeout(() => strike({ intensity: 1, x: 0.25 }), 260);
-        setTimeout(() => strike({ intensity: 1, x: 0.78 }), 520);
+        strike({ intensity: 1.2, x: 0.5, depth: 0.5 });
         setCelebrate((n) => n + 1);
         await qc.invalidateQueries({ queryKey: ['me'] });
       } else {

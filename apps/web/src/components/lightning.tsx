@@ -1,16 +1,81 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 
 /**
- * Procedural lightning. Bolts are built by midpoint displacement with a few forked branches,
- * drawn additively with a glow, flicker for a moment and fade. A radial flash lights the page.
- * Everything is skipped when the visitor prefers reduced motion.
+ * Procedural lightning. Bolts are built by midpoint displacement with a few forked branches and
+ * drawn with layered strokes (no shadowBlur, which is expensive on phones).
+ *
+ * Safety (WCAG 2.3.1): there is never more than one strike per second, bolts fade smoothly with
+ * no flicker, there is no full-screen flash, and the glow stays small and dim. Everything is
+ * skipped when the visitor prefers reduced motion or has switched effects off.
  */
+
+/** Minimum gap between strikes. One per second keeps us far below the 3 flashes per second limit. */
+export const MIN_STRIKE_GAP_MS = 1000;
+/** Fired on window each time a strike is actually drawn; tests count these. */
+export const FLASH_EVENT = 'lightning:flash';
+
+const PREF_KEY = 'lightning:effects';
+const prefListeners = new Set<() => void>();
+
+function readEffectsPref(): boolean {
+  try {
+    return localStorage.getItem(PREF_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+/** The visitor's own switch for lightning and glow effects, remembered on this device. */
+export function setEffectsEnabled(on: boolean) {
+  try {
+    localStorage.setItem(PREF_KEY, on ? 'on' : 'off');
+  } catch {
+    /* storage unavailable: the choice just lasts until reload */
+  }
+  prefListeners.forEach((l) => l());
+}
+
+export function useEffectsEnabled(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      prefListeners.add(cb);
+      window.addEventListener('storage', cb);
+      return () => {
+        prefListeners.delete(cb);
+        window.removeEventListener('storage', cb);
+      };
+    },
+    readEffectsPref,
+    () => true,
+  );
+}
+
+/** Small switch for the footer or header. */
+export function EffectsToggle({ className }: { className?: string }) {
+  const on = useEffectsEnabled();
+  return (
+    <button type="button" role="switch" aria-checked={on} onClick={() => setEffectsEnabled(!on)} className={className ?? 'btn btn-ghost btn-sm'}>
+      effects {on ? 'on' : 'off'}
+    </button>
+  );
+}
+
+/** Low-end phones and data savers get no ambient strikes. */
+function isLowEnd(): boolean {
+  const n = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  return (
+    (n.hardwareConcurrency != null && n.hardwareConcurrency <= 4) ||
+    (n.deviceMemory != null && n.deviceMemory <= 4) ||
+    n.connection?.saveData === true
+  );
+}
 
 type Pt = [number, number];
 interface Bolt {
   paths: { pts: Pt[]; width: number }[];
+  glow: Pt;
   born: number;
   life: number;
 }
@@ -18,11 +83,10 @@ interface Bolt {
 export interface StrikeOptions {
   /** 0..1 horizontal position of the strike. Random when omitted. */
   x?: number;
-  /** 0..1 how far down the screen the bolt reaches. */
+  /** 0..1 how far down the screen the bolt reaches (capped at 0.55). */
   depth?: number;
-  /** 0.4 small accent .. 1.5 big moment. */
+  /** 0.4 small accent .. 1.2 big moment. */
   intensity?: number;
-  flash?: boolean;
 }
 
 const STRIKE_EVENT = 'lightning:strike';
@@ -49,22 +113,22 @@ function jagged(a: Pt, b: Pt, displace: number, depth: number, out: Pt[]) {
 }
 
 function makeBolt(w: number, h: number, o: Required<Pick<StrikeOptions, 'x' | 'depth' | 'intensity'>>): Bolt {
-  const start: Pt = [o.x * w + (Math.random() - 0.5) * w * 0.1, -20];
-  const end: Pt = [start[0] + (Math.random() - 0.5) * w * 0.35, h * o.depth];
+  const start: Pt = [o.x * w + (Math.random() - 0.5) * w * 0.06, -20];
+  const end: Pt = [start[0] + (Math.random() - 0.5) * w * 0.2, h * Math.min(o.depth, 0.55)];
   const main: Pt[] = [start];
-  jagged(start, end, Math.min(w, h) * 0.32, 7, main);
+  jagged(start, end, Math.min(w, h) * 0.2, 7, main);
   const paths = [{ pts: main, width: 2.6 * o.intensity }];
-  const forks = 2 + Math.floor(Math.random() * 3 * o.intensity);
+  const forks = 2 + Math.floor(Math.random() * 2);
   for (let i = 0; i < forks; i++) {
     const from = main[Math.floor(main.length * (0.2 + Math.random() * 0.6))]!;
     const angle = Math.PI / 2 + (Math.random() - 0.5) * 1.6;
-    const reach = h * (0.08 + Math.random() * 0.22) * o.intensity;
+    const reach = h * (0.05 + Math.random() * 0.12) * o.intensity;
     const to: Pt = [from[0] + Math.cos(angle) * reach, from[1] + Math.sin(angle) * reach];
     const fork: Pt[] = [from];
     jagged(from, to, reach * 0.45, 5, fork);
     paths.push({ pts: fork, width: 1.2 * o.intensity });
   }
-  return { paths, born: performance.now(), life: 520 + 260 * o.intensity };
+  return { paths, glow: start, born: performance.now(), life: 900 };
 }
 
 const Ctx = createContext<(opts?: StrikeOptions) => void>(() => {});
@@ -75,14 +139,15 @@ export function LightningProvider({
   ambient,
 }: {
   children: ReactNode;
-  /** Random background strikes every min..max milliseconds. */
+  /** Random background strikes every min..max milliseconds. Skipped on low-end devices. */
   ambient?: { min: number; max: number; intensity?: number };
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const flashRef = useRef<HTMLDivElement>(null);
   const bolts = useRef<Bolt[]>([]);
   const frame = useRef<number | null>(null);
-  const reduced = useRef(false);
+  const lastStrike = useRef(-Infinity);
+  const blocked = useRef(false);
+  const enabled = useEffectsEnabled();
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -94,23 +159,28 @@ export function LightningProvider({
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    const dpr = window.devicePixelRatio || 1;
     for (const b of bolts.current) {
       const age = (now - b.born) / b.life;
-      // Flicker hard at the start, then fade out.
-      const flicker = age < 0.25 ? (Math.random() > 0.35 ? 1 : 0.15) : 1;
-      const alpha = Math.max(0, 1 - age) ** 1.4 * flicker;
+      // Smooth fade, no flicker: a sudden on/off pattern is what makes flashing dangerous.
+      const alpha = (1 - age) ** 1.6;
+      // Small, dim glow around the top of the bolt instead of lighting the whole page.
+      const gr = ctx.createRadialGradient(b.glow[0], b.glow[1], 0, b.glow[0], b.glow[1], 140);
+      gr.addColorStop(0, `rgba(190,210,255,${0.18 * alpha})`);
+      gr.addColorStop(1, 'rgba(190,210,255,0)');
+      ctx.fillStyle = gr;
+      ctx.fillRect(b.glow[0] - 140, b.glow[1] - 140, 280, 280);
       for (const p of b.paths) {
         ctx.beginPath();
-        p.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * dpr, y * dpr) : ctx.moveTo(x * dpr, y * dpr)));
-        ctx.shadowColor = 'rgba(255,255,255,0.95)';
-        ctx.shadowBlur = 28 * dpr;
-        ctx.strokeStyle = `rgba(180,205,255,${0.55 * alpha})`;
-        ctx.lineWidth = p.width * 3.2 * dpr;
+        p.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+        // Layered strokes fake the glow without shadowBlur.
+        ctx.strokeStyle = `rgba(150,185,255,${0.12 * alpha})`;
+        ctx.lineWidth = p.width * 6;
         ctx.stroke();
-        ctx.shadowBlur = 8 * dpr;
-        ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
-        ctx.lineWidth = p.width * dpr;
+        ctx.strokeStyle = `rgba(190,210,255,${0.3 * alpha})`;
+        ctx.lineWidth = p.width * 3;
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(255,255,255,${0.9 * alpha})`;
+        ctx.lineWidth = p.width;
         ctx.stroke();
       }
     }
@@ -119,20 +189,16 @@ export function LightningProvider({
 
   const strike = useCallback(
     (opts: StrikeOptions = {}) => {
-      if (reduced.current || typeof window === 'undefined') return;
+      if (blocked.current || typeof window === 'undefined') return;
+      const now = performance.now();
+      if (now - lastStrike.current < MIN_STRIKE_GAP_MS) return;
+      lastStrike.current = now;
       const w = window.innerWidth;
       const h = window.innerHeight;
-      const x = opts.x ?? 0.1 + Math.random() * 0.8;
-      const intensity = opts.intensity ?? 1;
-      bolts.current.push(makeBolt(w, h, { x, depth: opts.depth ?? 0.45 + Math.random() * 0.4, intensity }));
-      if (intensity > 1.1) bolts.current.push(makeBolt(w, h, { x: x + (Math.random() - 0.5) * 0.15, depth: 0.5, intensity: 0.6 }));
-      if (opts.flash !== false && flashRef.current) {
-        const el = flashRef.current;
-        el.style.setProperty('--fx', `${Math.round(x * 100)}%`);
-        el.classList.remove('on');
-        void el.offsetWidth; // restart the animation
-        el.classList.add('on');
-      }
+      const x = opts.x ?? 0.15 + Math.random() * 0.7;
+      const intensity = Math.min(opts.intensity ?? 1, 1.2);
+      bolts.current.push(makeBolt(w, h, { x, depth: opts.depth ?? 0.35 + Math.random() * 0.2, intensity }));
+      window.dispatchEvent(new CustomEvent(FLASH_EVENT, { detail: { at: now } }));
       if (frame.current == null) frame.current = requestAnimationFrame(draw);
     },
     [draw],
@@ -140,16 +206,16 @@ export function LightningProvider({
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    reduced.current = mq.matches;
-    const onMq = () => (reduced.current = mq.matches);
+    blocked.current = mq.matches || !enabled;
+    const onMq = () => (blocked.current = mq.matches || !enabled);
     mq.addEventListener('change', onMq);
 
+    // CSS pixels, not device pixels: soft bolts do not need retina resolution and frames stay cheap.
     const resize = () => {
       const c = canvasRef.current;
       if (!c) return;
-      const dpr = window.devicePixelRatio || 1;
-      c.width = window.innerWidth * dpr;
-      c.height = window.innerHeight * dpr;
+      c.width = window.innerWidth;
+      c.height = window.innerHeight;
     };
     resize();
     window.addEventListener('resize', resize);
@@ -158,7 +224,7 @@ export function LightningProvider({
     window.addEventListener(STRIKE_EVENT, onEvent);
 
     let timer: ReturnType<typeof setTimeout> | undefined;
-    if (ambient) {
+    if (ambient && !blocked.current && !isLowEnd()) {
       const schedule = () => {
         timer = setTimeout(() => {
           if (document.visibilityState === 'visible') strike({ intensity: ambient.intensity ?? 0.8 });
@@ -177,15 +243,15 @@ export function LightningProvider({
       window.removeEventListener(STRIKE_EVENT, onEvent);
       if (timer) clearTimeout(timer);
       if (frame.current != null) cancelAnimationFrame(frame.current);
+      frame.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ambient?.min, ambient?.max, ambient?.intensity, strike]);
+  }, [ambient?.min, ambient?.max, ambient?.intensity, strike, enabled]);
 
   return (
     <Ctx.Provider value={strike}>
       {children}
       <canvas ref={canvasRef} aria-hidden className="pointer-events-none fixed inset-0 z-[55] h-full w-full" />
-      <div ref={flashRef} aria-hidden className="lightning-flash" />
     </Ctx.Provider>
   );
 }

@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/queries';
 import { Bolt } from '@/components/bolt';
-import { LightningProvider } from '@/components/lightning';
+import { EffectsToggle, LightningProvider } from '@/components/lightning';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -55,6 +55,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <Link href="/account" className="btn btn-ghost sm:hidden">
               account
             </Link>
+            <EffectsToggle />
             <button className="btn btn-ghost" onClick={logout}>
               sign out
             </button>
