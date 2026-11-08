@@ -27,10 +27,10 @@ function Gate() {
   const setup = useQuery({ queryKey: ['bootstrap'], queryFn: () => api<{ available: boolean }>('/auth/bootstrap'), retry: false });
 
   return (
-    <main className="relative grid min-h-svh place-items-center overflow-hidden px-6 py-24">
-      <div className="absolute inset-x-0 top-7 text-center text-xl font-medium tracking-[0.28em]">lightning</div>
+    <main className="flex min-h-svh flex-col items-center overflow-x-hidden px-6">
+      <div className="pt-7 text-center text-xl font-medium tracking-[0.28em]">lightning</div>
 
-      <div className="fade-in relative z-10 w-full max-w-[340px] text-center">
+      <div className="fade-in relative z-10 flex w-full max-w-[340px] flex-1 flex-col justify-center py-12 text-center">
         <Bolt className="mx-auto mb-10 h-[50px] w-[28px]" charging />
         <div role="tablist" aria-label="sign in as" className="mb-9 flex justify-center gap-1">
           {(['runner', 'organiser'] as const).map((s) => (
@@ -54,7 +54,12 @@ function Gate() {
         )}
       </div>
 
-      <div aria-hidden className="poster-word pointer-events-none absolute -bottom-[0.18em] left-1/2 -translate-x-1/2 text-[34vw] opacity-90 sm:text-[22vw]">
+      {/* Sits in the page flow (not absolutely positioned) so the whole word is always visible. */}
+      <div
+        aria-hidden
+        className="poster-word pointer-events-none shrink-0 pb-[max(2rem,calc(env(safe-area-inset-bottom)+1rem))] text-[clamp(110px,30vw,220px)] opacity-90"
+        style={{ lineHeight: 1 }}
+      >
         run
       </div>
     </main>
