@@ -9,7 +9,8 @@ const config: ExpoConfig = {
   slug: 'lightning-checkin',
   version: '0.1.0',
   orientation: 'portrait',
-  userInterfaceStyle: 'automatic',
+  userInterfaceStyle: 'dark',
+  backgroundColor: '#C62E2E',
   ios: {
     bundleIdentifier: process.env.IOS_BUNDLE_ID ?? 'com.example.lightning',
     supportsTablet: false,

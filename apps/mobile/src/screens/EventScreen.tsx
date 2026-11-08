@@ -7,7 +7,7 @@ import { attemptCheckIn, permissionsReady, syncMonitoring } from '../proximity/e
 import { shouldAttempt } from '../proximity/policy';
 import { api } from '../session';
 import { isAutoEnabled, loadLocal, setAutoEnabled, type LocalEventState } from '../storage';
-import { Button, Card, H1, P, useTheme } from '../ui';
+import { Button, Card, H1, Label, P, brand, useTheme } from '../ui';
 
 type Perms = Awaited<ReturnType<typeof permissionsReady>>;
 
@@ -129,31 +129,40 @@ export function EventScreen({ eventId, onBack }: { eventId: string; onBack: () =
 
   const last = local.lastAttempt;
   return (
-    <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={{ padding: 20, gap: 14 }} refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}>
-      <Button title="‹ All events" variant="secondary" onPress={onBack} />
-      <H1>{event.name}</H1>
+    <ScrollView
+      style={{ backgroundColor: t.bg }}
+      contentContainerStyle={{ padding: 24, gap: 26, paddingBottom: 48 }}
+      refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={brand.fg} colors={[brand.bg]} />}
+    >
+      <View style={{ alignItems: 'flex-start' }}>
+        <Button title="‹ events" variant="secondary" onPress={onBack} />
+      </View>
+      <H1 size={48}>{event.name}</H1>
       {event.venueName && <P muted>{event.venueName}</P>}
       <P muted>
         Check-in {fmt(event.checkinOpensAt)} to {fmt(event.checkinClosesAt)}
       </P>
 
-      <Card>
+      <Card title="check-in">
         {checkedIn ? (
           <>
-            <P style={{ fontSize: 20, fontWeight: '700', color: t.success }}>You're checked in</P>
+            <H1 size={56}>you're in</H1>
             <P muted>{fmt(data.checkIn!.checkedInAt)}</P>
             {data.clan ? (
-              <View style={{ marginTop: 8, borderRadius: 14, padding: 16, backgroundColor: data.clan.color }}>
-                <P style={{ color: '#fff', fontSize: 13, opacity: 0.9 }}>YOUR CLAN</P>
-                <P style={{ color: '#fff', fontSize: 28, fontWeight: '800' }}>{data.clan.name}</P>
+              <View style={{ marginTop: 10, marginHorizontal: -18, paddingVertical: 22, paddingHorizontal: 18, backgroundColor: brand.blue, gap: 6 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={{ width: 10, height: 10, borderRadius: 5, borderWidth: 1, borderColor: brand.fg, backgroundColor: data.clan.color }} />
+                  <Label>your clan</Label>
+                </View>
+                <H1 size={60}>{data.clan.name}</H1>
               </View>
             ) : (
-              <P muted>Your clan will appear here once organizers assign one.</P>
+              <P muted>your clan will appear here once organizers assign one.</P>
             )}
           </>
         ) : (
           <>
-            <P style={{ fontSize: 20, fontWeight: '700' }}>Not checked in yet</P>
+            <H1 size={40}>not in yet</H1>
             <P muted>
               {data.checkInOpen
                 ? `Get within ${event.checkinRadiusM} m of the check-in point.`
@@ -176,8 +185,7 @@ export function EventScreen({ eventId, onBack }: { eventId: string; onBack: () =
       </Card>
 
       {!checkedIn && (
-        <Card>
-          <P style={{ fontWeight: '700' }}>Automatic check-in</P>
+        <Card title="automatic check-in">
           {auto ? (
             <>
               <PermRow ok={!!perms?.foreground} label="Location access" />
@@ -208,8 +216,7 @@ export function EventScreen({ eventId, onBack }: { eventId: string; onBack: () =
       )}
 
       {last && (
-        <Card>
-          <P style={{ fontWeight: '700' }}>Last attempt</P>
+        <Card title="last attempt">
           <P muted>
             {new Date(last.at).toLocaleTimeString()} · {last.trigger}
             {last.distanceM != null ? ` · ${last.distanceM} m` : ''}
@@ -225,7 +232,7 @@ function PermRow({ ok, label }: { ok: boolean; label: string }) {
   const t = useTheme();
   return (
     <P style={{ color: ok ? t.success : t.warn }}>
-      {ok ? '✓' : '!'} {label}
+      {ok ? '✓' : '○'} {label}
     </P>
   );
 }

@@ -3,20 +3,21 @@ import { AppState, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
+import { Fredoka_400Regular, Fredoka_500Medium, Fredoka_600SemiBold, useFonts } from '@expo-google-fonts/fredoka';
 import type { UserDto } from '@lightning/shared';
 import { refreshEvents, syncMonitoring } from './proximity/engine';
 import { getSession, onSessionChange } from './session';
 import { LoginScreen } from './screens/LoginScreen';
 import { EventsScreen } from './screens/EventsScreen';
 import { EventScreen } from './screens/EventScreen';
-import { useTheme } from './ui';
+import { Bolt, brand } from './ui';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
 });
 
 export default function App() {
-  const t = useTheme();
+  const [fontsLoaded] = useFonts({ Fredoka_400Regular, Fredoka_500Medium, Fredoka_600SemiBold });
   const [user, setUser] = useState<UserDto | null | undefined>(undefined);
   const [openEvent, setOpenEvent] = useState<string | null>(null);
 
@@ -44,10 +45,12 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
-        <StatusBar style={t.dark ? 'light' : 'dark'} />
-        {user === undefined ? (
-          <View style={{ flex: 1 }} />
+      <SafeAreaView style={{ flex: 1, backgroundColor: brand.bg }}>
+        <StatusBar style="light" />
+        {user === undefined || !fontsLoaded ? (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+            <Bolt size={50} />
+          </View>
         ) : !user ? (
           <LoginScreen />
         ) : openEvent ? (
