@@ -41,7 +41,7 @@ describe('serverless adapter', () => {
 
     const access = cookies.find((c) => c.startsWith('lt_access='))!.split(';')[0]!;
     const me = await handleApiRequest(new Request('https://app.example/api/v1/auth/me', { headers: { cookie: access } }));
-    expect((await me.json()).user.email).toBe('org@example.com');
+    expect(((await me.json()) as { user: { email: string } }).user.email).toBe('org@example.com');
 
     const anon = await handleApiRequest(new Request('https://app.example/api/v1/events'));
     expect(anon.status).toBe(401);
@@ -63,7 +63,7 @@ describe('serverless adapter', () => {
         body: JSON.stringify({ email: 'org@example.com', password: 'correct horse battery' }),
       }),
     );
-    const { accessToken } = await login.json();
+    const { accessToken } = (await login.json()) as { accessToken: string };
     const auth = { authorization: `Bearer ${accessToken}` };
     const created = await handleApiRequest(
       new Request('https://app.example/api/v1/events', {
@@ -72,7 +72,7 @@ describe('serverless adapter', () => {
         body: JSON.stringify({ name: 'E', latitude: 1, longitude: 1, checkinOpensAt: new Date().toISOString(), checkinClosesAt: new Date(Date.now() + 1e6).toISOString() }),
       }),
     );
-    const { event } = await created.json();
+    const { event } = (await created.json()) as { event: { id: string } };
 
     expect((await handleLiveStream(new Request('https://app.example/x'), event.id)).status).toBe(401);
 
