@@ -17,6 +17,8 @@ const envSchema = z.object({
   GOOGLE_SERVICE_ACCOUNT_JSON: z.string().optional(),
   /** OAuth client id for "continue with Google". Public, not a secret. */
   GOOGLE_CLIENT_ID: z.string().optional(),
+  /** Precise coordinates in check-in attempts are wiped after this many days. */
+  RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
   SHEETS_WORKER_ENABLED: z.string().optional().transform((v) => v !== 'false'),
   SHEETS_WORKER_INTERVAL_MS: z.coerce.number().int().min(1000).default(5000),
   SMTP_URL: z.string().optional(),
@@ -50,6 +52,7 @@ export interface AppConfig {
   cookieSecure: boolean;
   googleServiceAccountJson: string | null;
   googleClientId: string | null;
+  retentionDays: number;
   sheetsWorkerEnabled: boolean;
   sheetsWorkerIntervalMs: number;
   smtpUrl: string | null;
@@ -84,6 +87,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     cookieSecure: e.COOKIE_SECURE || e.NODE_ENV === 'production',
     googleServiceAccountJson: e.GOOGLE_SERVICE_ACCOUNT_JSON || null,
     googleClientId: e.GOOGLE_CLIENT_ID || null,
+    retentionDays: e.RETENTION_DAYS,
     sheetsWorkerEnabled: e.SHEETS_WORKER_ENABLED,
     sheetsWorkerIntervalMs: e.SHEETS_WORKER_INTERVAL_MS,
     smtpUrl: e.SMTP_URL || null,

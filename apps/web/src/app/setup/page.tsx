@@ -1,9 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '@/lib/api';
 import { keys } from '@/lib/queries';
 import { Bolt } from '@/components/bolt';
@@ -12,7 +11,6 @@ import { Bolt } from '@/components/bolt';
 export default function SetupPage() {
   const router = useRouter();
   const qc = useQueryClient();
-  const status = useQuery({ queryKey: ['bootstrap'], queryFn: () => api<{ available: boolean }>('/auth/bootstrap'), retry: false });
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -56,18 +54,7 @@ export default function SetupPage() {
         <Bolt className="mx-auto mb-12 h-[50px] w-[28px]" />
         <h1 className="display text-6xl">set up</h1>
 
-        {status.isLoading && <p className="heading mt-10 text-sm">checking</p>}
-        {status.isError && <p className="mt-10 text-[15px] font-medium tracking-[0.12em]">{errorMessage(status.error)}</p>}
-        {status.data && !status.data.available && (
-          <div className="mt-10 space-y-6">
-            <p className="text-sm leading-relaxed tracking-[0.1em] text-dim">setup is closed. an admin account already exists.</p>
-            <Link href="/login" className="btn">
-              sign in
-            </Link>
-          </div>
-        )}
-
-        {status.data?.available && step === 'email' && (
+        {step === 'email' && (
           <form onSubmit={request} className="mt-10 space-y-6">
             <p className="text-sm leading-relaxed tracking-[0.08em] text-dim">enter the owner email configured on the server. we will send it a code.</p>
             <input className="field text-center text-lg" type="email" required placeholder="owner email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -77,7 +64,7 @@ export default function SetupPage() {
           </form>
         )}
 
-        {status.data?.available && step === 'code' && (
+        {step === 'code' && (
           <form onSubmit={complete} className="mt-10 space-y-5">
             <p className="text-sm leading-relaxed tracking-[0.08em] text-dim">
               if that address is the owner email, a code is on its way. without email delivery configured, find it in the server logs.

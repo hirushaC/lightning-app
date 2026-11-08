@@ -13,6 +13,7 @@ import { ensureJwtSecret } from './secrets';
 import { configWarnings, loadConfig, type AppConfig } from './config';
 import { createDb, type Db } from './db/client';
 import { createGoogleSheetsGateway } from './services/sheets/gateway';
+import { purgeOldLocations } from './services/privacy';
 import { SheetsWorker } from './services/sheets/worker';
 
 interface Runtime {
@@ -129,5 +130,6 @@ export async function handleCron(req: Request): Promise<Response> {
   const rt = await getRuntime();
   await rt.worker.tick();
   rt.lastTick = Date.now();
-  return Response.json({ ok: true });
+  const purged = await purgeOldLocations(rt.db, rt.config.retentionDays);
+  return Response.json({ ok: true, purged });
 }

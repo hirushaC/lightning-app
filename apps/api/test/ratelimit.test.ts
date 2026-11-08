@@ -77,6 +77,18 @@ describe('unknown routes', () => {
   it('uses the shared error shape', async () => {
     const res = await h.app.inject({ method: 'GET', url: '/api/v1/nope' });
     expect(res.statusCode).toBe(404);
-    expect(res.json().error).toBeDefined();
+    expect(res.json()).toEqual({ error: { code: 'not_found', message: 'Not found.' } });
+  });
+
+  it('never echoes framework error text for malformed requests', async () => {
+    const res = await h.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      headers: { 'content-type': 'application/json' },
+      payload: '{"email": ',
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.body).not.toMatch(/FST_|JSON|Unexpected|Body is not/i);
+    expect(res.json().error.code).toBe('bad_request');
   });
 });

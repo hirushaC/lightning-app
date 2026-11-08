@@ -32,3 +32,6 @@ export type CheckInOutcome = (typeof CHECK_IN_OUTCOMES)[number];
 
 export const PARTICIPANT_SOURCES = ['sheet', 'manual'] as const;
 export type ParticipantSource = (typeof PARTICIPANT_SOURCES)[number];
+
+/** Bump when the privacy notice changes in a way runners must agree to again. */
+export const LOCATION_CONSENT_VERSION = '2026-11';

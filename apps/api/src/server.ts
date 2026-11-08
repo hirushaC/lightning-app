@@ -4,6 +4,7 @@ import { createDb } from './db/client';
 import { runMigrations } from './db/migrate';
 import { createMailer } from './auth/mailer';
 import { ensureJwtSecret } from './secrets';
+import { purgeOldLocations } from './services/privacy';
 import { RealtimeHub } from './services/realtime';
 import { createGoogleSheetsGateway } from './services/sheets/gateway';
 import { SheetsWorker } from './services/sheets/worker';
@@ -27,6 +28,11 @@ async function main() {
     error: (o, m) => app?.log.error(o, m),
     info: (m) => app?.log.info(m),
   });
+  // Location retention: wipe old coordinates now and then once a day.
+  const purge = () => purgeOldLocations(db, resolved.retentionDays).catch((err) => app?.log.error(err, 'location purge failed'));
+  void purge();
+  setInterval(purge, 24 * 3600_000).unref();
+
   app = await buildApp({ config: resolved, db, mailer, sheets, realtime });
   await realtime.start();
 

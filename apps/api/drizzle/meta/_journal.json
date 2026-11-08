@@ -43,6 +43,13 @@
       "when": 1794143104351,
       "tag": "0005_web_checkin_review",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794153260353,
+      "tag": "0006_privacy_and_audit",
+      "breakpoints": true
     }
   ]
 }

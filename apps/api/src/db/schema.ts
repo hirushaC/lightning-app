@@ -45,6 +45,9 @@ export const users = pgTable(
     name: text('name'),
     role: roleEnum('role').notNull().default('participant'),
     passwordHash: text('password_hash'),
+    /** When the runner agreed to share their location for check-in, and which notice they saw. */
+    locationConsentAt: tz('location_consent_at'),
+    locationConsentVersion: text('location_consent_version'),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('users_email_key').on(t.email)],
@@ -274,3 +277,19 @@ export const appSettings = pgTable('app_settings', {
   value: text('value').notNull(),
   createdAt: createdAt(),
 });
+
+/** Who did what in an event. Written by a hook on every successful organiser change. */
+export const auditLog = pgTable(
+  'audit_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    eventId: uuid('event_id').references(() => events.id, { onDelete: 'cascade' }),
+    actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+    actorEmail: text('actor_email').notNull(),
+    /** Method and route pattern, for example "PUT /events/:eventId/participants/:participantId/clan". */
+    action: text('action').notNull(),
+    targetId: text('target_id'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('audit_log_event_time_idx').on(t.eventId, t.createdAt)],
+);

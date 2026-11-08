@@ -150,9 +150,17 @@ describe('password change', () => {
 });
 
 describe('first-admin bootstrap', () => {
+  it('does not reveal whether setup is open', async () => {
+    expect((await h.app.inject({ method: 'GET', url: '/api/v1/auth/bootstrap' })).statusCode).toBe(404);
+  });
+
   it('is closed without BOOTSTRAP_ADMIN_EMAIL', async () => {
-    const res = await h.app.inject({ method: 'GET', url: '/api/v1/auth/bootstrap' });
-    expect(res.json().available).toBe(false);
+    const res = await h.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/bootstrap/complete',
+      payload: { email: 'owner@example.com', code: '123456', password: 'a-long-admin-password' },
+    });
+    expect(res.statusCode).toBe(403);
   });
 });
 

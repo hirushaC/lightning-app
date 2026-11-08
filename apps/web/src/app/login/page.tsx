@@ -25,7 +25,6 @@ export default function LoginPage() {
 function Gate() {
   const params = useSearchParams();
   const [side, setSide] = useState<Side>(params.get('as') === 'organiser' ? 'organiser' : 'runner');
-  const setup = useQuery({ queryKey: ['bootstrap'], queryFn: () => api<{ available: boolean }>('/auth/bootstrap'), retry: false });
 
   return (
     <main className="flex min-h-svh flex-col items-center overflow-x-hidden px-6">
@@ -48,9 +47,9 @@ function Gate() {
           ))}
         </div>
         {side === 'runner' ? <RunnerForm /> : <OrganiserForm />}
-        {setup.data?.available && side === 'organiser' && (
+        {side === 'organiser' && (
           <Link href="/setup" className="mt-6 inline-block text-xs tracking-[0.2em] underline underline-offset-4">
-            first time here? set up the owner account
+            owner setup
           </Link>
         )}
       </div>

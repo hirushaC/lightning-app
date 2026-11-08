@@ -41,8 +41,6 @@ describe('database-generated signing key', () => {
 
 describe('first-admin bootstrap', () => {
   it('lets only the configured address create the first admin, then closes', async () => {
-    expect((await app.inject({ method: 'GET', url: '/api/v1/auth/bootstrap' })).json().available).toBe(true);
-
     await app.inject({ method: 'POST', url: '/api/v1/auth/bootstrap/request', payload: { email: 'someone@else.com' } });
     expect(mail).toHaveLength(0);
 
@@ -64,7 +62,6 @@ describe('first-admin bootstrap', () => {
     expect(ok.statusCode).toBe(200);
     expect(ok.json().user.role).toBe('admin');
 
-    expect((await app.inject({ method: 'GET', url: '/api/v1/auth/bootstrap' })).json().available).toBe(false);
     const again = await app.inject({
       method: 'POST',
       url: '/api/v1/auth/bootstrap/complete',

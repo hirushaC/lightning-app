@@ -33,8 +33,6 @@ export async function bootstrapRoutes(app: FastifyInstance, ctx: AppContext) {
     return !admin;
   }
 
-  app.get('/auth/bootstrap', async () => ({ available: await available() }));
-
   app.post('/auth/bootstrap/request', limit('request'), async (req) => {
     const body = parse(requestSchema, req.body);
     if ((await available()) && body.email === ctx.config.bootstrapAdminEmail) {
