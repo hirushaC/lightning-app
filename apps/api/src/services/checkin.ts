@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, isNull, ne } from 'drizzle-orm';
 import {
   checkInRequestSchema,
   distanceMeters,
@@ -13,6 +13,7 @@ import { AppError, notFound } from '../errors';
 import { currentClan, ensureClan } from './clans';
 import { lockEvent } from './locks';
 import { notifyLive } from './realtime';
+import { verifyQrToken } from './qr';
 import { markExportDirty } from './sheets/dirty';
 
 type EventRow = typeof events.$inferSelect;
@@ -40,6 +41,8 @@ export function toCheckInDto(row: CheckInRow): CheckInDto {
     method: row.method,
     distanceM: row.distanceM,
     accuracyM: row.accuracyM,
+    reviewFlags: row.reviewFlags,
+    reviewedAt: row.reviewedAt?.toISOString() ?? null,
   };
 }
 
@@ -81,6 +84,50 @@ export function evaluateProximity(
   return { ok: true, distanceM, fixAgeSeconds };
 }
 
+/** Faster than this between two reported positions cannot be a person on foot or in a car. */
+const MAX_PLAUSIBLE_SPEED_MS = 70;
+
+/**
+ * Browser location can be faked in dev tools, so web check-ins are always flagged for organiser
+ * review, and obviously implausible patterns add their own flag. Flags never block a check-in on
+ * their own; they tell the organiser where to look.
+ */
+export async function webReviewFlags(
+  db: DbOrTx,
+  event: Pick<EventRow, 'id' | 'latitude' | 'longitude'>,
+  userId: string,
+  input: { latitude: number; longitude: number; accuracyM: number },
+  distanceM: number,
+  now: Date,
+): Promise<string[]> {
+  const flags = ['web'];
+  if (input.accuracyM <= 0) flags.push('accuracy_zero');
+  if (distanceM < 0.3) flags.push('exact_venue');
+
+  const dayAgo = new Date(now.getTime() - 24 * 3600_000);
+  const sameSpot = await db.query.checkInAttempts.findFirst({
+    where: and(
+      eq(checkInAttempts.eventId, event.id),
+      ne(checkInAttempts.userId, userId),
+      eq(checkInAttempts.latitude, input.latitude),
+      eq(checkInAttempts.longitude, input.longitude),
+      gt(checkInAttempts.createdAt, dayAgo),
+    ),
+    columns: { id: true },
+  });
+  if (sameSpot) flags.push('same_coords');
+
+  const prev = await db.query.checkInAttempts.findFirst({
+    where: and(eq(checkInAttempts.userId, userId), isNotNull(checkInAttempts.latitude), gt(checkInAttempts.createdAt, new Date(now.getTime() - 3600_000))),
+    orderBy: desc(checkInAttempts.createdAt),
+  });
+  if (prev?.latitude != null && prev.longitude != null) {
+    const seconds = Math.max((now.getTime() - prev.createdAt.getTime()) / 1000, 1);
+    if (distanceMeters(prev as { latitude: number; longitude: number }, input) / seconds > MAX_PLAUSIBLE_SPEED_MS) flags.push('impossible_speed');
+  }
+  return flags;
+}
+
 export interface ProximityCheckInArgs {
   eventId: string;
   user: { id: string; email: string };
@@ -94,6 +141,10 @@ export async function proximityCheckIn(db: Db, args: ProximityCheckInArgs): Prom
   const now = args.now ?? new Date();
   const event = await db.query.events.findFirst({ where: eq(events.id, args.eventId) });
   if (!event) throw notFound('Event');
+
+  if (input.platform === 'web' && !event.allowWebCheckin) {
+    throw new AppError(403, 'web_checkin_disabled', 'Check-in from the web is turned off for this event. Use the Lightning app or the code shown at the venue.');
+  }
 
   const participant = await db.query.participants.findFirst({
     where: and(eq(participants.eventId, event.id), eq(participants.email, args.user.email)),
@@ -146,6 +197,8 @@ export async function proximityCheckIn(db: Db, args: ProximityCheckInArgs): Prom
     };
   }
 
+  const reviewFlags = input.platform === 'web' ? await webReviewFlags(db, event, args.user.id, input, verdict.distanceM, now) : [];
+
   const result = await db.transaction(async (tx) => {
     await lockEvent(tx, event.id);
     const already = await activeCheckIn(tx, event.id, participant.id);
@@ -159,6 +212,7 @@ export async function proximityCheckIn(db: Db, args: ProximityCheckInArgs): Prom
         participantId: participant.id,
         checkedInAt: now,
         method: 'proximity',
+        reviewFlags,
         latitude: input.latitude,
         longitude: input.longitude,
         accuracyM: input.accuracyM,
@@ -182,6 +236,57 @@ export async function proximityCheckIn(db: Db, args: ProximityCheckInArgs): Prom
     checkIn: toCheckInDto(result.row),
     clan: result.clan,
   };
+}
+
+/**
+ * Check-in by scanning the rotating code the organiser shows at the venue. The code proves the
+ * runner is looking at the organiser's screen, which a spoofed browser location cannot fake.
+ */
+export async function qrCheckIn(
+  db: Db,
+  args: { eventId: string; user: { id: string; email: string }; token: string; secret: string; now?: Date },
+): Promise<CheckInResultDto> {
+  const now = args.now ?? new Date();
+  const event = await db.query.events.findFirst({ where: eq(events.id, args.eventId) });
+  if (!event) throw notFound('Event');
+  const participant = await db.query.participants.findFirst({
+    where: and(eq(participants.eventId, event.id), eq(participants.email, args.user.email)),
+  });
+  if (!participant) throw new AppError(403, 'not_registered', OUTCOME_MESSAGES.not_registered);
+  if (!verifyQrToken(args.secret, event.id, args.token, now)) {
+    throw new AppError(400, 'invalid_qr', 'That code has expired or is not for this event. Scan the screen again.');
+  }
+  const existing = await activeCheckIn(db, event.id, participant.id);
+  if (existing) {
+    return { outcome: 'already_checked_in', message: OUTCOME_MESSAGES.already_checked_in, distanceM: null, checkIn: toCheckInDto(existing), clan: await currentClan(db, event.id, participant.id) };
+  }
+  if (!isCheckInWindowOpen(event, now)) {
+    return { outcome: 'event_not_open', message: OUTCOME_MESSAGES.event_not_open, distanceM: null, checkIn: null, clan: null };
+  }
+  const result = await db.transaction(async (tx) => {
+    await lockEvent(tx, event.id);
+    const already = await activeCheckIn(tx, event.id, participant.id);
+    if (already) return { outcome: 'already_checked_in' as const, row: already, clan: await ensureClan(tx, event, participant.id) };
+    const [row] = await tx
+      .insert(checkIns)
+      .values({ eventId: event.id, participantId: participant.id, checkedInAt: now, method: 'qr', actorUserId: args.user.id })
+      .returning();
+    const clan = await ensureClan(tx, event, participant.id);
+    await markExportDirty(tx, event.id);
+    await notifyLive(tx, { type: 'check_in', eventId: event.id, participantId: participant.id });
+    return { outcome: 'checked_in' as const, row: row!, clan };
+  });
+  return { outcome: result.outcome, message: OUTCOME_MESSAGES[result.outcome], distanceM: null, checkIn: toCheckInDto(result.row), clan: result.clan };
+}
+
+/** An organiser has looked at a flagged check-in and is happy with it. */
+export async function markCheckInReviewed(db: Db, args: { eventId: string; participantId: string; actorUserId: string }) {
+  const updated = await db
+    .update(checkIns)
+    .set({ reviewedAt: new Date(), reviewedById: args.actorUserId })
+    .where(and(eq(checkIns.eventId, args.eventId), eq(checkIns.participantId, args.participantId), isNull(checkIns.revokedAt)))
+    .returning({ id: checkIns.id });
+  if (updated.length === 0) throw notFound('Active check-in');
 }
 
 /** Manual check-in by an organizer (fallback when proximity check-in is not possible). */

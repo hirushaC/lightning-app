@@ -39,6 +39,8 @@ function toDto(r: Row): ParticipantDto {
           method: r.c.method,
           distanceM: r.c.distanceM,
           accuracyM: r.c.accuracyM,
+          reviewFlags: r.c.reviewFlags,
+          reviewedAt: r.c.reviewedAt?.toISOString() ?? null,
         }
       : null,
     clan: r.clan?.id ? { id: r.clan.id, name: r.clan.name!, color: r.clan.color! } : null,

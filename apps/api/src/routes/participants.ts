@@ -12,7 +12,7 @@ import { clanAssignmentHistory, clans, participants, users } from '../db/schema'
 import { conflict, notFound } from '../errors';
 import { requireOrganizer } from '../http/auth';
 import { parse } from '../http/validate';
-import { organizerCheckIn, revokeCheckIn } from '../services/checkin';
+import { markCheckInReviewed, organizerCheckIn, revokeCheckIn } from '../services/checkin';
 import { setClan } from '../services/clans';
 import { requireEventAccess } from '../services/events';
 import { lockEvent } from '../services/locks';
@@ -99,6 +99,15 @@ export async function participantRoutes(app: FastifyInstance, ctx: AppContext) {
     const user = requireOrganizer(req);
     const event = await requireEventAccess(ctx.db, user, req.params.eventId);
     return organizerCheckIn(ctx.db, { eventId: event.id, participantId: req.params.participantId, actorUserId: user.id });
+  });
+
+  /** Marks a flagged check-in as reviewed. */
+  app.post<PParams>('/events/:eventId/participants/:participantId/check-in/review', async (req, reply) => {
+    const user = requireOrganizer(req);
+    const event = await requireEventAccess(ctx.db, user, req.params.eventId);
+    await markCheckInReviewed(ctx.db, { eventId: event.id, participantId: req.params.participantId, actorUserId: user.id });
+    await notifyLive(ctx.db, { type: 'participants_changed', eventId: event.id });
+    return reply.status(204).send();
   });
 
   app.delete<PParams>('/events/:eventId/participants/:participantId/check-in', async (req, reply) => {

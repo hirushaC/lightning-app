@@ -1,12 +1,13 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import type { MyEventDto } from '@lightning/shared';
+import { qrCheckInSchema, type MyEventDto } from '@lightning/shared';
+import { parse } from '../http/validate';
 import type { AppContext } from '../context';
 import { checkIns, clanAssignments, clans, events, participants } from '../db/schema';
 import { notFound } from '../errors';
 import { requireUser } from '../http/auth';
 import { ipLimit, userLimit } from '../services/ratelimit';
-import { isCheckInWindowOpen, proximityCheckIn, toCheckInDto } from '../services/checkin';
+import { isCheckInWindowOpen, proximityCheckIn, qrCheckIn, toCheckInDto } from '../services/checkin';
 
 type EventParams = { Params: { eventId: string } };
 
@@ -80,6 +81,16 @@ export async function meRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!item) throw notFound('Registration');
     return item;
   });
+
+  app.post<EventParams>(
+    '/me/events/:eventId/check-in/qr',
+    { preHandler: [ipLimit(ctx.limiter, 'check-in-qr', 30, 60), userLimit(ctx.limiter, 'check-in-qr', 10, 60)] },
+    async (req) => {
+      const user = requireUser(req);
+      const { token } = parse(qrCheckInSchema, req.body);
+      return qrCheckIn(ctx.db, { eventId: req.params.eventId, user, token, secret: ctx.config.jwtSecret });
+    },
+  );
 
   app.post<EventParams>(
     '/me/events/:eventId/check-in',

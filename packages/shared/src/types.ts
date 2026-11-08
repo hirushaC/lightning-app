@@ -31,6 +31,7 @@ export interface EventDto {
   status: EventStatus;
   clanStrategy: ClanStrategy;
   timezone: string;
+  allowWebCheckin: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -57,6 +58,9 @@ export interface CheckInDto {
   method: CheckInMethod;
   distanceM: number | null;
   accuracyM: number | null;
+  /** Why an organiser may want to look at this check-in (for example `web`, `same_coords`). */
+  reviewFlags: string[];
+  reviewedAt: string | null;
 }
 
 export interface ParticipantDto {

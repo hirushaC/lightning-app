@@ -6,6 +6,7 @@ import { checkInAttempts, checkIns, eventOrganizers, events, participants, users
 import { badRequest, notFound } from '../errors';
 import { requireOrganizer } from '../http/auth';
 import { parse } from '../http/validate';
+import { qrToken, QR_WINDOW_SECONDS } from '../services/qr';
 import { listEventsFor, requireEventAccess, toEventDto } from '../services/events';
 import { eventStats } from '../services/participants';
 import { notifyLive } from '../services/realtime';
@@ -81,6 +82,13 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext) {
       .where(and(eq(checkIns.eventId, event.id), isNull(checkIns.revokedAt)));
     reply.header('Cache-Control', 'no-store');
     return { version: event.changeVersion, checkedIn: row?.n ?? 0 };
+  });
+
+  /** Rotating code for the organiser's screen at the venue. */
+  app.get<IdParams>('/events/:eventId/qr', async (req, reply) => {
+    const event = await requireEventAccess(ctx.db, requireOrganizer(req), req.params.eventId);
+    reply.header('Cache-Control', 'no-store');
+    return { token: qrToken(ctx.config.jwtSecret, event.id), windowSeconds: QR_WINDOW_SECONDS };
   });
 
   app.get<IdParams>('/events/:eventId/stats', async (req) => {

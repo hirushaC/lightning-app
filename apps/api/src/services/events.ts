@@ -20,6 +20,7 @@ export function toEventDto(e: typeof events.$inferSelect): EventDto {
     status: e.status,
     clanStrategy: e.clanStrategy,
     timezone: e.timezone,
+    allowWebCheckin: e.allowWebCheckin,
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
   };

@@ -96,6 +96,7 @@ export const events = pgTable('events', {
   timezone: text('timezone').notNull().default('UTC'),
   /** Bumped in the same transaction as every change dashboards care about; clients poll it cheaply. */
   changeVersion: integer('change_version').notNull().default(0),
+  allowWebCheckin: boolean('allow_web_checkin').notNull().default(true),
   createdById: uuid('created_by_id').references(() => users.id, { onDelete: 'set null' }),
   createdAt: createdAt(),
   updatedAt: tz('updated_at').notNull().defaultNow(),
@@ -154,6 +155,10 @@ export const checkIns = pgTable(
     participantId: uuid('participant_id').notNull().references(() => participants.id, { onDelete: 'cascade' }),
     checkedInAt: tz('checked_in_at').notNull().defaultNow(),
     method: checkInMethodEnum('method').notNull(),
+    /** Plausibility notes for organiser review; empty for trusted check-ins. */
+    reviewFlags: text('review_flags').array().notNull().default(sql`'{}'::text[]`),
+    reviewedAt: tz('reviewed_at'),
+    reviewedById: uuid('reviewed_by_id').references(() => users.id, { onDelete: 'set null' }),
     latitude: doublePrecision('latitude'),
     longitude: doublePrecision('longitude'),
     accuracyM: doublePrecision('accuracy_m'),

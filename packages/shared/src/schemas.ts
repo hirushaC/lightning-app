@@ -45,6 +45,8 @@ const eventFields = {
   status: z.enum(EVENT_STATUSES),
   clanStrategy: z.enum(CLAN_STRATEGIES),
   timezone: z.string().min(1).max(64),
+  /** When false, check-ins from the browser are refused (phones and the venue QR code still work). */
+  allowWebCheckin: z.boolean(),
 };
 
 export const eventCreateSchema = z
@@ -56,6 +58,7 @@ export const eventCreateSchema = z
     status: eventFields.status.default('draft'),
     clanStrategy: eventFields.clanStrategy.default('balanced'),
     timezone: eventFields.timezone.default('UTC'),
+    allowWebCheckin: eventFields.allowWebCheckin.default(true),
   })
   .refine((e) => new Date(e.checkinClosesAt) > new Date(e.checkinOpensAt), {
     message: 'Check-in must close after it opens',
@@ -109,6 +112,9 @@ export const checkInRequestSchema = z.object({
   clientRequestId: z.string().max(100).optional(),
 });
 export type CheckInRequest = z.input<typeof checkInRequestSchema>;
+
+/** A runner scanned the rotating code shown by the organiser at the venue. */
+export const qrCheckInSchema = z.object({ token: z.string().min(8).max(200) });
 
 export const sheetConfigSchema = z.object({
   sourceSpreadsheetId: z.string().trim().min(10).max(200),

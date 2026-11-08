@@ -7,7 +7,7 @@ export type EventStatus = (typeof EVENT_STATUSES)[number];
 export const CLAN_STRATEGIES = ['balanced', 'random'] as const;
 export type ClanStrategy = (typeof CLAN_STRATEGIES)[number];
 
-export const CHECK_IN_METHODS = ['proximity', 'organizer'] as const;
+export const CHECK_IN_METHODS = ['proximity', 'organizer', 'qr'] as const;
 export type CheckInMethod = (typeof CHECK_IN_METHODS)[number];
 
 /** What caused the client to send a check-in attempt. Used for diagnostics only. */
