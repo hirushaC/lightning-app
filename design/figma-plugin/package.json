@@ -1,0 +1,15 @@
+{
+  "name": "lightning-figma-builder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Figma development plugin that builds the Lightning illustrations and reference app views from the design system already in the file.",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "node build.mjs --gen-only && tsc --noEmit"
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "^1.100.0",
+    "esbuild": "^0.25.0",
+    "typescript": "5.9.3"
+  }
+}

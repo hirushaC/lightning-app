@@ -32,4 +32,4 @@ Variables: collections `Primitives`, `Color`, `Spacing`, `Radius`, `Size`, each 
 | qr-fallback.svg | Door fallback when GPS fails | A phone showing a QR code inside yellow scan corners, with a check mark. |
 | celebration.svg | Check-in success, clan reveal (animate gently, never strobe) | A large cream lightning bolt in a blue circle with radiating lines and confetti. |
 
-To add them to Figma: open the "Illustrations" page and drag the SVG files onto the canvas (they import as editable vectors).
+To add them to Figma, run the development plugin in `figma-plugin/` (see its README). It also builds the App Views reference screens. Or drag the SVG files onto the "Illustrations" page by hand (they import as editable vectors).
