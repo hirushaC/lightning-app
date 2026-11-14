@@ -27,6 +27,8 @@ const csp = [
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
+  "worker-src 'self'",
+  "manifest-src 'self'",
 ].join('; ');
 
 const securityHeaders = [
@@ -46,7 +48,17 @@ const config: NextConfig = {
   serverExternalPackages: ['pg', 'fastify', '@fastify/cookie', '@googleapis/sheets', 'nodemailer', 'drizzle-orm'],
   outputFileTracingRoot: path.join(__dirname, '../..'),
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      // The worker script must never be served stale, or installed apps could not pick up a new one.
+      {
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+          { key: 'Service-Worker-Allowed', value: '/' },
+        ],
+      },
+    ];
   },
   async rewrites() {
     if (!apiUrl) return [];
