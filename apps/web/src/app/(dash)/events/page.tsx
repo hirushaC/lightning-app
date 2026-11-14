@@ -59,7 +59,7 @@ export default function EventsPage() {
               <Link href={`/events/${e.id}`} className="grid grid-cols-[1fr_auto] items-center gap-6 px-1 py-5">
                 <span className="min-w-0">
                   <span className="keep-case block truncate text-[22px] font-medium tracking-[0.05em]">{e.name}</span>
-                  <span className="mt-1 block truncate text-sm tracking-[0.06em] text-dim">
+                  <span className="mt-1 block truncate text-sm tracking-[0.04em] text-dim">
                     {e.venueName ?? `${e.latitude.toFixed(5)}, ${e.longitude.toFixed(5)}`} · {fmtDateTime(e.checkinOpensAt, e.timezone)}
                   </span>
                 </span>

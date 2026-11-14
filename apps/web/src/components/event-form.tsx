@@ -118,32 +118,26 @@ export function EventForm({
       <Field
         label="venue longitude"
         hint={
-          <button type="button" className="underline underline-offset-4 hover:text-fg" onClick={useMyLocation}>
+          <button type="button" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-fg" onClick={useMyLocation}>
             use my current location
           </button>
         }
       >
         <Input required type="number" step="any" min={-180} max={180} value={v.longitude} onChange={set('longitude')} />
       </Field>
-      <Field label="check-in radius (m)" hint="Enforced by the server against a fresh GPS fix.">
+      <Field label="check-in distance (m)" hint="how close to the start a runner must be to check in.">
         <Input required type="number" min={5} max={5000} value={v.checkinRadiusM} onChange={set('checkinRadiusM')} />
       </Field>
-      <Field label="max gps accuracy (m)" hint="Fixes less precise than this are rejected.">
-        <Input required type="number" min={5} max={500} value={v.maxAccuracyM} onChange={set('maxAccuracyM')} />
-      </Field>
-      <Field label="wake-up geofence radius (m)" hint="OS geofence that wakes the app. Minimum 100 m (platform limitation).">
-        <Input required type="number" min={100} max={5000} value={v.wakeRadiusM} onChange={set('wakeRadiusM')} />
-      </Field>
-      <Field label="event time zone">
+      <Field label="event time zone" hint="times are shown to everyone in this zone.">
         <Input required className="keep-case" value={v.timezone} onChange={set('timezone')} />
       </Field>
-      <Field label="check-in opens (your local time)">
+      <Field label="check-in opens (your time)">
         <Input required type="datetime-local" value={v.checkinOpensAt} onChange={set('checkinOpensAt')} />
       </Field>
-      <Field label="check-in closes (your local time)">
+      <Field label="check-in closes (your time)">
         <Input required type="datetime-local" value={v.checkinClosesAt} onChange={set('checkinClosesAt')} />
       </Field>
-      <Field label="status" hint="Participants only see active and closed events; check-in requires active.">
+      <Field label="status" hint="runners only see active and closed events. check-in works only while active.">
         <Select value={v.status} onChange={set('status')}>
           {EVENT_STATUSES.map((s) => (
             <option key={s}>{s}</option>
@@ -159,20 +153,34 @@ export function EventForm({
           ))}
         </Select>
       </Field>
+      {/* Settings most organisers never need to touch. */}
+      <details className="group sm:col-span-2">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-[15px] font-medium underline underline-offset-4 [&::-webkit-details-marker]:hidden">
+          advanced location settings <span aria-hidden className="transition-transform group-open:rotate-45">+</span>
+        </summary>
+        <div className="mt-4 grid gap-x-8 gap-y-6 sm:grid-cols-2">
+          <Field label="gps accuracy needed (m)" hint="a phone's location must be at least this precise, or the check-in is turned down.">
+            <Input required type="number" min={5} max={500} value={v.maxAccuracyM} onChange={set('maxAccuracyM')} />
+          </Field>
+          <Field label="phone app wake-up distance (m)" hint="how far out the phone app starts watching for arrival. phones do not allow less than 100 m.">
+            <Input required type="number" min={100} max={5000} value={v.wakeRadiusM} onChange={set('wakeRadiusM')} />
+          </Field>
+        </div>
+      </details>
       <label className="flex items-start gap-3 sm:col-span-2">
         <input type="checkbox" className="mt-1 size-5 accent-[var(--color-fg)]" checked={allowWeb} onChange={(e) => setAllowWeb(e.target.checked)} />
         <span>
           <span className="label block">allow check-in from the web</span>
-          <span className="block text-xs leading-relaxed tracking-[0.06em] text-dim">
+          <span className="block text-sm leading-relaxed tracking-[0.04em] text-dim">
             browser locations can be faked, so web check-ins are flagged for you to review. switch this off to accept only the
             phone app and the venue code.
           </span>
         </span>
       </label>
       {radius > 0 && accuracy > 0 && radius < 30 && (
-        <p className="notice text-xs sm:col-span-2">
-          A {radius} m radius is at the edge of what phone GPS can resolve, especially indoors. Expect some participants to
-          need a manual check-in. Validate on real devices at the venue before relying on it.
+        <p className="notice text-sm sm:col-span-2">
+          {radius} m is about as precise as phone gps gets, and less indoors. some runners will need the door qr or a
+          check-in by hand. try it at the venue with real phones before the day.
         </p>
       )}
       <div className="sm:col-span-2">

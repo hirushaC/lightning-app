@@ -78,7 +78,7 @@ function PurgeCard({ eventId }: { eventId: string }) {
 
   return (
     <Card title="delete personal data">
-      <p className="mb-4 text-sm leading-relaxed tracking-[0.06em] text-dim">
+      <p className="mb-4 text-sm leading-relaxed tracking-[0.04em] text-dim">
         after the event, anonymise everyone registered for it and erase all location data. names, emails and phone numbers cannot be
         recovered. attendance totals stay. the event must be closed first (set its status to closed).
       </p>
@@ -94,7 +94,7 @@ function PurgeCard({ eventId }: { eventId: string }) {
         <Button variant="danger" disabled={!closed || typed !== event.data?.name} onClick={purge}>
           delete personal data
         </Button>
-        {!closed && <p className="text-xs tracking-[0.08em] text-dim">available once the event status is closed.</p>}
+        {!closed && <p className="text-sm tracking-[0.04em] text-dim">available once the event status is closed.</p>}
         {message && <p className="notice">{message}</p>}
       </div>
     </Card>
@@ -142,7 +142,7 @@ function Organizers({ eventId }: { eventId: string }) {
           add
         </Button>
       </form>
-      <p className="mt-3 text-xs tracking-[0.06em] text-dim">they need an existing organiser account.</p>
+      <p className="mt-3 text-sm tracking-[0.04em] text-dim">they need an existing organiser account.</p>
       <div className="mt-2">
         <ErrorText>{error}</ErrorText>
       </div>

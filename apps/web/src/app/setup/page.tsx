@@ -56,7 +56,7 @@ export default function SetupPage() {
 
         {step === 'email' && (
           <form onSubmit={request} className="mt-10 space-y-6">
-            <p className="text-sm leading-relaxed tracking-[0.08em] text-dim">enter the owner email configured on the server. we will send it a code.</p>
+            <p className="text-sm leading-relaxed tracking-[0.04em] text-dim">enter the owner email configured on the server. we will send it a code.</p>
             <input className="field text-center text-lg" type="email" required placeholder="owner email" value={email} onChange={(e) => setEmail(e.target.value)} />
             <button className="btn" disabled={busy}>
               {busy ? 'sending…' : 'send code'}
@@ -66,7 +66,7 @@ export default function SetupPage() {
 
         {step === 'code' && (
           <form onSubmit={complete} className="mt-10 space-y-5">
-            <p className="text-sm leading-relaxed tracking-[0.08em] text-dim">
+            <p className="text-sm leading-relaxed tracking-[0.04em] text-dim">
               if that address is the owner email, a code is on its way. without email delivery configured, find it in the server logs.
             </p>
             <input
@@ -95,7 +95,7 @@ export default function SetupPage() {
           </form>
         )}
 
-        <p className="mt-6 min-h-5 text-[15px] font-medium tracking-[0.12em]" role="alert">
+        <p className="mt-6 min-h-5 text-[15px] font-medium tracking-[0.04em]" role="alert">
           {error}
         </p>
       </div>

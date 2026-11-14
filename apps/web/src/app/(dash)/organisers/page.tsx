@@ -58,7 +58,7 @@ export default function OrganisersPage() {
           ← events
         </Link>
         <h1 className="display mt-3 text-[clamp(40px,9vw,96px)]">organisers</h1>
-        <p className="mt-3 max-w-xl text-sm leading-relaxed tracking-[0.08em] text-dim">
+        <p className="mt-3 max-w-xl text-sm leading-relaxed tracking-[0.04em] text-dim">
           people you add here can sign in with the google account for their email address. add them to an event from that event&apos;s settings.
         </p>
       </div>

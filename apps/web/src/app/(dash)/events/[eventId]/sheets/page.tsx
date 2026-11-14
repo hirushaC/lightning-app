@@ -123,7 +123,7 @@ export default function SheetsPage() {
   return (
     <div className="space-y-10">
       {s && !s.serviceAccountEmail && (
-        <ErrorText>Google credentials are not configured on the server. Set GOOGLE_SERVICE_ACCOUNT_JSON on the API.</ErrorText>
+        <ErrorText>google sheets isn't connected to lightning yet, so importing and exporting are off. ask whoever set up lightning to add the google service account, then reload this page.</ErrorText>
       )}
       {s?.serviceAccountEmail && (
         <p className="notice">
@@ -208,7 +208,7 @@ export default function SheetsPage() {
             }
           >
             <SyncLine at={s.lastExportedAt} status={s.lastExportStatus} error={s.lastExportError} />
-            <p className="mt-3 text-xs leading-relaxed tracking-[0.06em] text-dim">
+            <p className="mt-3 text-sm leading-relaxed tracking-[0.04em] text-dim">
               {s.exportPending ? 'Changes pending: the server will export within a few seconds.' : 'Up to date.'} Exports
               run automatically after every check-in or clan change.
             </p>

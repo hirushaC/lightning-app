@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import { api } from '@/lib/api';
@@ -26,7 +26,7 @@ export function VenueCode({ eventId }: { eventId: string }) {
     let live = true;
     QRCode.toDataURL(`${window.location.origin}/me/${eventId}?code=${encodeURIComponent(token)}`, {
       margin: 1,
-      width: 280,
+      width: 560,
       errorCorrectionLevel: 'M',
       color: { dark: '#091843', light: '#fdfcf8' },
     })
@@ -37,18 +37,32 @@ export function VenueCode({ eventId }: { eventId: string }) {
     };
   }, [token, eventId]);
 
+  const frame = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const onChange = () => setFull(document.fullscreenElement === frame.current);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+  const toggleFull = () => (document.fullscreenElement ? document.exitFullscreen() : frame.current?.requestFullscreen())?.catch(() => undefined);
+
   return (
-    <Card title="venue code">
-      <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
-        <div className="grid size-[280px] max-w-full place-items-center rounded bg-fg">
+    <Card title="door qr">
+      <div ref={frame} className={`flex flex-col items-center gap-6 text-center ${full ? 'h-full justify-center bg-bg p-8' : ''}`}>
+        <div className="grid aspect-square w-[min(100%,440px)] place-items-center rounded-xl bg-fg p-3 shadow-[6px_7px_0_var(--color-ink)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {image ? <img src={image} alt="Check-in code for this event. Runners scan it with their phone camera." width={280} height={280} /> : null}
+          {image ? <img src={image} className="size-full" alt="Check-in code for this event. Runners scan it with their phone camera." width={560} height={560} /> : null}
         </div>
-        <p className="max-w-sm text-sm leading-relaxed tracking-[0.06em] text-dim">
-          show this on a screen at the venue. runners scan it with their phone camera to check in without sharing their
-          location. the code changes every 30 seconds, so a photo of it stops working quickly. keep this page open while
-          people arrive.
+        <p className="display text-3xl sm:text-4xl">scan to check in</p>
+        <p className="max-w-md text-[15px] leading-relaxed text-dim">
+          runners point their phone camera at the code. no location needed. it changes every 30 seconds, so a photo of
+          it stops working quickly. keep this screen on while people arrive.
         </p>
+        {typeof document !== 'undefined' && document.fullscreenEnabled && (
+          <button type="button" className="btn btn-quiet" onClick={toggleFull}>
+            {full ? 'exit full screen' : 'full screen'}
+          </button>
+        )}
       </div>
     </Card>
   );

@@ -3,9 +3,9 @@
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AssignmentHistoryDto, ParticipantDto } from '@lightning/shared';
+import type { AssignmentHistoryDto, ClanDto, ParticipantDto } from '@lightning/shared';
 import { api, errorMessage } from '@/lib/api';
-import { fmtDateTime } from '@/lib/format';
+import { fmtClock, fmtDateTime } from '@/lib/format';
 import { useClans, useEvent, useParticipants } from '@/lib/queries';
 import { Badge, Button, ErrorText, Field, Input, Select } from '@/components/ui';
 
@@ -17,6 +17,12 @@ const FLAG_LABEL: Record<string, string> = {
   impossible_speed: 'moved impossibly fast since the last attempt',
 };
 
+const setClan = (eventId: string, participantId: string, clanId: string) =>
+  api(`/events/${eventId}/participants/${participantId}/clan`, {
+    method: 'PUT',
+    body: { clanId: clanId || null, reason: 'Changed from dashboard' },
+  });
+
 export default function ParticipantsPage() {
   const { eventId } = useParams<{ eventId: string }>();
   const qc = useQueryClient();
@@ -26,7 +32,10 @@ export default function ParticipantsPage() {
   const event = useEvent(eventId);
   const clans = useClans(eventId);
   const list = useParticipants(eventId, { q, status, clanId });
-  const [selected, setSelected] = useState<ParticipantDto | null>(null);
+  // Keep the id, not the row: the open sheet then reflects changes made from inside it.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = list.data?.find((p) => p.id === selectedId) ?? null;
+  const tz = event.data?.timezone;
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,14 +51,17 @@ export default function ParticipantsPage() {
     }
   }
 
+  const undo = (p: ParticipantDto) =>
+    confirm(`Undo check-in for ${p.fullName}?`) && run(() => api(`/events/${eventId}/participants/${p.id}/check-in`, { method: 'DELETE' }));
+
   return (
     <div className="space-y-8">
-      <div className="grid gap-4 sm:grid-cols-[1fr_12rem_12rem_auto] sm:items-end">
-        <Input placeholder="search name or email" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-[1fr_12rem_12rem_auto] sm:items-end">
+        <Input className="col-span-2 sm:col-span-1" type="search" aria-label="search name or email" placeholder="search name or email" value={q} onChange={(e) => setQ(e.target.value)} />
         <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="status">
           <option value="">everyone</option>
           <option value="checked_in">checked in</option>
-          <option value="not_checked_in">not checked in</option>
+          <option value="not_checked_in">not here yet</option>
         </Select>
         <Select value={clanId} onChange={(e) => setClanId(e.target.value)} aria-label="clan">
           <option value="">all clans</option>
@@ -59,8 +71,8 @@ export default function ParticipantsPage() {
             </option>
           ))}
         </Select>
-        <Button variant={adding ? 'ghost' : 'primary'} onClick={() => setAdding((v) => !v)}>
-          {adding ? 'close' : 'add'}
+        <Button className="col-span-2 sm:col-span-1" variant={adding ? 'ghost' : 'secondary'} onClick={() => setAdding((v) => !v)}>
+          {adding ? 'close' : 'add a runner'}
         </Button>
       </div>
       {adding && <AddParticipant eventId={eventId} onDone={() => (setAdding(false), void refresh())} />}
@@ -70,46 +82,35 @@ export default function ParticipantsPage() {
       <div>
         <h2 className="heading mb-4 text-sm">{list.data?.length ?? 0} participants</h2>
         <ul className="rows">
-          {list.data?.map((p) => (
-            <li key={p.id} className="strip flex flex-col gap-3 px-1 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <button className="min-w-0 text-left" onClick={() => setSelected(p)}>
-                <span className="keep-case block truncate text-[19px] font-medium tracking-[0.04em]">{p.fullName}</span>
-                <span className="block truncate text-sm tracking-[0.04em] text-dim">
-                  <span className="keep-case">{p.email}</span>
-                  {p.source === 'manual' ? ' · added manually' : ''}
-                </span>
-              </button>
-              <div className="flex flex-wrap items-center gap-3">
-                {p.checkIn ? (
-                  <Badge on>
-                    in {fmtDateTime(p.checkIn.checkedInAt, event.data?.timezone)}
-                    {p.checkIn.distanceM != null ? ` · ${p.checkIn.distanceM.toFixed(1)} m` : ''}
-                  </Badge>
-                ) : (
-                  <Badge>not here yet</Badge>
-                )}
-                {p.checkIn && p.checkIn.reviewFlags.length > 0 && !p.checkIn.reviewedAt && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    title={p.checkIn.reviewFlags.map((f) => FLAG_LABEL[f] ?? f).join(', ')}
-                    onClick={() => run(() => api(`/events/${eventId}/participants/${p.id}/check-in/review`, { method: 'POST' }))}
-                  >
-                    review · mark ok
-                  </Button>
+          {list.data?.map((p) => {
+            const flagged = !!p.checkIn && p.checkIn.reviewFlags.length > 0 && !p.checkIn.reviewedAt;
+            return (
+              <li key={p.id} className="strip flex items-center gap-3 px-1 py-3">
+                {/* The name opens the runner's sheet: clan, undo, review and form answers live there. */}
+                <button className="min-h-11 min-w-0 flex-1 text-left" onClick={() => setSelectedId(p.id)}>
+                  <span className="keep-case block truncate text-[18px] font-medium">{p.fullName}</span>
+                  <span className="block truncate text-sm text-dim">
+                    {p.checkIn ? (
+                      <>
+                        <span aria-hidden>✓ </span>in {fmtClock(p.checkIn.checkedInAt, tz)}
+                        {p.clan ? <span className="keep-case"> · {p.clan.name}</span> : ''}
+                        {p.checkIn.distanceM != null ? ` · ${Math.round(p.checkIn.distanceM)} m` : ''}
+                      </>
+                    ) : (
+                      <span className="keep-case">{p.email}</span>
+                    )}
+                  </span>
+                </button>
+                {flagged && (
+                  <button className="pill pill-warn min-h-11" onClick={() => setSelectedId(p.id)}>
+                    <span aria-hidden>!</span> needs review
+                  </button>
                 )}
                 <Select
-                  aria-label="clan"
-                  className="!w-36 !py-1.5 text-sm"
+                  aria-label={`clan for ${p.fullName}`}
+                  className="!hidden !w-36 !py-1.5 text-sm md:!block"
                   value={p.clan?.id ?? ''}
-                  onChange={(e) =>
-                    run(() =>
-                      api(`/events/${eventId}/participants/${p.id}/clan`, {
-                        method: 'PUT',
-                        body: { clanId: e.target.value || null, reason: 'Changed from dashboard' },
-                      }),
-                    )
-                  }
+                  onChange={(e) => run(() => setClan(eventId, p.id, e.target.value))}
                 >
                   <option value="">no clan</option>
                   {clans.data?.map((c) => (
@@ -119,14 +120,7 @@ export default function ParticipantsPage() {
                   ))}
                 </Select>
                 {p.checkIn ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() =>
-                      confirm(`Undo check-in for ${p.fullName}?`) &&
-                      run(() => api(`/events/${eventId}/participants/${p.id}/check-in`, { method: 'DELETE' }))
-                    }
-                  >
+                  <Button size="sm" variant="ghost" className="!hidden md:!inline-flex" onClick={() => undo(p)}>
                     undo
                   </Button>
                 ) : (
@@ -134,14 +128,25 @@ export default function ParticipantsPage() {
                     check in
                   </Button>
                 )}
-              </div>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
         {list.data?.length === 0 && <p className="heading py-12 text-center text-sm">nobody here yet</p>}
       </div>
 
-      {selected && <ParticipantDetail eventId={eventId} participant={selected} onClose={() => setSelected(null)} onChanged={refresh} />}
+      {selected && (
+        <ParticipantDetail
+          eventId={eventId}
+          participant={selected}
+          clans={clans.data ?? []}
+          tz={tz}
+          run={run}
+          undo={undo}
+          onClose={() => setSelectedId(null)}
+          onChanged={refresh}
+        />
+      )}
     </div>
   );
 }
@@ -179,11 +184,19 @@ function AddParticipant({ eventId, onDone }: { eventId: string; onDone: () => vo
 function ParticipantDetail({
   eventId,
   participant,
+  clans,
+  tz,
+  run,
+  undo,
   onClose,
   onChanged,
 }: {
   eventId: string;
   participant: ParticipantDto;
+  clans: ClanDto[];
+  tz?: string;
+  run: (fn: () => Promise<unknown>) => Promise<void>;
+  undo: (p: ParticipantDto) => unknown;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -192,6 +205,8 @@ function ParticipantDetail({
     queryFn: () =>
       api<{ history: AssignmentHistoryDto[] }>(`/events/${eventId}/participants/${participant.id}/history`).then((r) => r.history),
   });
+  const checkIn = participant.checkIn;
+  const flagged = !!checkIn && checkIn.reviewFlags.length > 0 && !checkIn.reviewedAt;
   async function remove() {
     if (!confirm(`Remove ${participant.fullName} from this event?`)) return;
     await api(`/events/${eventId}/participants/${participant.id}`, { method: 'DELETE' });
@@ -203,7 +218,7 @@ function ParticipantDetail({
       <div
         role="dialog"
         aria-modal="true"
-        className="fade-in max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[22px] border border-fg bg-bg p-6 [animation-delay:0s] [animation-duration:.3s] sm:rounded-[22px]"
+        className="sheet-in max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[22px] border border-fg bg-bg p-6 sm:rounded-[22px]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
@@ -211,9 +226,63 @@ function ParticipantDetail({
             <h2 className="display keep-case text-4xl">{participant.fullName}</h2>
             <p className="keep-case mt-2 truncate text-sm text-dim">{participant.email}</p>
           </div>
-          <Button variant="ghost" onClick={onClose} aria-label="close">
-            ×
+          <Button variant="ghost" onClick={onClose}>
+            close
           </Button>
+        </div>
+        <div className="mt-6 space-y-4">
+          <p className="text-[16px]">
+            {checkIn ? (
+              <>
+                <span aria-hidden>✓ </span>checked in {fmtDateTime(checkIn.checkedInAt, tz)}
+                {checkIn.distanceM != null ? ` · ${Math.round(checkIn.distanceM)} m from the start` : ''}
+              </>
+            ) : (
+              'not here yet'
+            )}
+          </p>
+          {flagged && (
+            <div className="rounded-lg bg-warn p-4 text-ink">
+              <p className="font-semibold">needs a quick look</p>
+              <ul className="mt-1 list-disc pl-5 text-[15px]">
+                {checkIn!.reviewFlags.map((f) => (
+                  <li key={f}>{FLAG_LABEL[f] ?? f.replace(/_/g, ' ')}</li>
+                ))}
+              </ul>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  className="btn btn-sm !border-ink !bg-ink !text-fg"
+                  onClick={() => run(() => api(`/events/${eventId}/participants/${participant.id}/check-in/review`, { method: 'POST' }))}
+                >
+                  looks fine, keep it
+                </button>
+                <button className="btn btn-sm !border-ink !text-ink" onClick={() => undo(participant)}>
+                  undo this check-in
+                </button>
+              </div>
+            </div>
+          )}
+          <Field label="clan">
+            <Select value={participant.clan?.id ?? ''} onChange={(e) => run(() => setClan(eventId, participant.id, e.target.value))}>
+              <option value="">no clan</option>
+              {clans.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {checkIn ? (
+            !flagged && (
+              <Button variant="secondary" onClick={() => undo(participant)}>
+                undo check-in
+              </Button>
+            )
+          ) : (
+            <Button variant="solid" className="w-full" onClick={() => run(() => api(`/events/${eventId}/participants/${participant.id}/check-in`, { method: 'POST' }))}>
+              check in
+            </Button>
+          )}
         </div>
         <h3 className="label mt-8">form responses</h3>
         <dl className="rows mt-2 text-sm">
@@ -230,7 +299,7 @@ function ParticipantDetail({
           {history?.length === 0 && <li className="py-2 text-dim">no assignments yet.</li>}
           {history?.map((h) => (
             <li key={h.id} className="py-2 leading-relaxed">
-              <span className="text-dim">{fmtDateTime(h.createdAt)}</span>
+              <span className="text-dim">{fmtDateTime(h.createdAt, tz)}</span>
               <br />
               <span className="keep-case">{h.fromClan?.name ?? 'none'}</span> →{' '}
               <strong className="keep-case font-medium">{h.toClan?.name ?? 'none'}</strong>{' '}
@@ -242,8 +311,8 @@ function ParticipantDetail({
           ))}
         </ul>
         <div className="mt-8">
-          <Button variant="danger" onClick={remove}>
-            remove participant
+          <Button variant="danger" size="sm" onClick={remove}>
+            remove from this event
           </Button>
         </div>
       </div>

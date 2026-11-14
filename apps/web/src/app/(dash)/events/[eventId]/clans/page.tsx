@@ -9,6 +9,10 @@ import { useClans } from '@/lib/queries';
 import { Button, Card, ErrorText, Field, Input } from '@/components/ui';
 
 const PALETTE = ['#1b46c2', '#fdfcf8', '#091843', '#f2b705', '#2fbf71', '#ff7a1a', '#a855f7', '#14b8a6'];
+const NAMES: Record<string, string> = {
+  '#1b46c2': 'blue', '#fdfcf8': 'cream', '#091843': 'navy', '#f2b705': 'yellow',
+  '#2fbf71': 'green', '#ff7a1a': 'orange', '#a855f7': 'purple', '#14b8a6': 'teal',
+};
 
 export default function ClansPage() {
   const { eventId } = useParams<{ eventId: string }>();
@@ -46,21 +50,33 @@ export default function ClansPage() {
   return (
     <div className="space-y-10">
       <Card title="new clan">
-        <form onSubmit={add} className="grid gap-4 sm:grid-cols-[1fr_5rem_10rem_auto] sm:items-end">
+        <form onSubmit={add} className="grid gap-4 lg:grid-cols-[1fr_auto_10rem_auto] lg:items-end">
           <Field label="name">
             <Input required value={name} onChange={(e) => setName(e.target.value)} placeholder="titans" />
           </Field>
-          <Field label="colour">
-            <Input type="color" value={color} onChange={(e) => setColor(e.target.value)} />
-          </Field>
+          <fieldset className="space-y-1">
+            <legend className="label">colour</legend>
+            <div className="flex flex-wrap gap-2 py-1">
+              {PALETTE.map((c) => (
+                <label key={c} className="relative grid size-11 cursor-pointer place-items-center">
+                  <input type="radio" name="clan-colour" value={c} checked={color === c} onChange={() => setColor(c)} className="peer sr-only" />
+                  <span
+                    className="size-8 rounded-full border-2 border-fg outline-offset-2 peer-checked:outline peer-checked:outline-2 peer-checked:outline-fg peer-focus-visible:outline peer-focus-visible:outline-2"
+                    style={{ background: c }}
+                  />
+                  <span className="sr-only">{NAMES[c]}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <Field label="capacity">
             <Input type="number" min={1} placeholder="unlimited" value={capacity} onChange={(e) => setCapacity(e.target.value)} />
           </Field>
-          <Button type="submit">add</Button>
+          <Button type="submit" variant="solid">add clan</Button>
         </form>
-        <p className="mt-5 text-xs leading-relaxed tracking-[0.06em] text-dim">
-          the server assigns clans as people check in. balanced mode puts each new arrival in the smallest clan that still
-          has room.
+        <p className="mt-5 text-sm leading-relaxed tracking-[0.04em] text-dim">
+          runners get a clan automatically when they check in. each new arrival joins the smallest clan that still has
+          room, so clans stay even.
         </p>
       </Card>
       <ErrorText>{error}</ErrorText>
@@ -78,7 +94,7 @@ function ClanRow({ clan, eventId, run }: { clan: ClanDto; eventId: string; run: 
   return (
     <li className="strip grid gap-4 px-1 py-5 sm:grid-cols-[1fr_auto] sm:items-center">
       <div className="flex items-center gap-4">
-        <label className="relative size-9 shrink-0 cursor-pointer rounded-full border border-fg" style={{ background: clan.color }}>
+        <label className="relative size-11 shrink-0 cursor-pointer rounded-full border-2 border-fg" style={{ background: clan.color }}>
           <span className="sr-only">colour</span>
           <input
             type="color"
@@ -89,7 +105,7 @@ function ClanRow({ clan, eventId, run }: { clan: ClanDto; eventId: string; run: 
         </label>
         <div>
           <div className="keep-case text-[26px] font-medium leading-tight tracking-[0.04em]">{clan.name}</div>
-          <div className="text-sm tabular-nums tracking-[0.1em] text-dim">
+          <div className="text-sm tabular-nums tracking-[0.04em] text-dim">
             {clan.memberCount} member{clan.memberCount === 1 ? '' : 's'}
             {clan.capacity ? ` of ${clan.capacity}` : ''}
           </div>
@@ -105,7 +121,7 @@ function ClanRow({ clan, eventId, run }: { clan: ClanDto; eventId: string; run: 
           value={capacity}
           onChange={(e) => setCapacity(e.target.value)}
         />
-        <Button size="sm" onClick={() => run(() => api(path, { method: 'PATCH', body: { capacity: capacity ? Number(capacity) : null } }))}>
+        <Button size="sm" variant="secondary" onClick={() => run(() => api(path, { method: 'PATCH', body: { capacity: capacity ? Number(capacity) : null } }))}>
           save
         </Button>
         <Button

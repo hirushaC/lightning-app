@@ -6,7 +6,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { distanceMeters, type CheckInResultDto, type ClanRefDto, type MyEventDto } from '@lightning/shared';
 import { api, errorMessage } from '@/lib/api';
-import { fmtDateTime } from '@/lib/format';
+import { fmtDateTime, fmtWindow } from '@/lib/format';
+import { InstallApp } from '@/components/install-app';
 import { useLiveRegistration } from '@/lib/live';
 import { Bolt } from '@/components/bolt';
 import { GlitchText } from '@/components/glitch';
@@ -50,11 +51,18 @@ export default function RunnerEventPage() {
   const setFix = useCallback((f: Fix) => {
     lastFix.current = f;
     setFixState(f);
+    setNow(Date.now());
   }, []);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ text: string; ok: boolean } | null>(null);
   const [shake, setShake] = useState(0);
   const [celebrate, setCelebrate] = useState(0);
+  // Re-evaluates how old the last GPS fix is.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 5_000);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     if (!('geolocation' in navigator)) return setPerm('unsupported');
@@ -177,8 +185,15 @@ export default function RunnerEventPage() {
     );
   }
 
+  // Mirror the server's rule exactly (inside the radius, with a precise enough fix) so the screen
+  // never invites a tap the server will turn down. A fix older than 20 s is treated as unknown, so
+  // a stalled GPS watch can never leave the button stuck.
+  const liveFix = fix && now - fix.timestamp < 20_000 ? fix : null;
   const distance = fix ? distanceMeters(event, fix) : null;
-  const close = distance != null && distance <= event.checkinRadiusM + Math.max(fix?.accuracy ?? 0, 5);
+  const vague = !!liveFix && liveFix.accuracy > event.maxAccuracyM;
+  const tooFar = !!liveFix && !vague && distance != null && distance > event.checkinRadiusM;
+  const inRange = !!liveFix && !vague && !tooFar;
+  const toGo = distance != null ? Math.max(1, Math.ceil(distance - event.checkinRadiusM)) : null;
 
   return (
     <div className="space-y-10">
@@ -189,9 +204,10 @@ export default function RunnerEventPage() {
         <h1 className="display keep-case mt-3 break-words text-[clamp(44px,11vw,96px)]">
           <GlitchText text={event.name} onMount />
         </h1>
-        <p className="mt-3 tracking-[0.12em] text-dim">
-          {event.venueName ?? 'venue tba'} · check-in {fmtDateTime(event.checkinOpensAt, event.timezone)} to{' '}
-          {fmtDateTime(event.checkinClosesAt, event.timezone)}
+        <p className="mt-3 text-[17px] text-dim">
+          <span className="keep-case">{event.venueName ?? 'venue tba'}</span>
+          <br />
+          check-in {fmtWindow(event.checkinOpensAt, event.checkinClosesAt, event.timezone)}
         </p>
       </div>
 
@@ -205,21 +221,26 @@ export default function RunnerEventPage() {
           </h2>
 
           {data.checkInOpen && consent.data && !consent.data.consented && (
-            <div className="space-y-4 text-left">
-              <p className="text-sm leading-relaxed tracking-[0.06em]">
-                to check you in we read your location when you tap the button (or when the phone app notices you arrive). organisers of
-                this event can see it. precise coordinates are erased after 90 days. you can ask an organiser to check you in by hand
-                instead. see the <Link href="/privacy" className="underline underline-offset-4">privacy page</Link>.
+            <div className="space-y-5">
+              <p className="text-[17px] leading-relaxed">
+                to check you in, we look at where you are when you tap the button. organisers of this run can see it.
               </p>
               <button
-                className="btn btn-solid"
+                className="btn btn-solid btn-lg w-full"
                 onClick={async () => {
                   await api('/me/consent', { method: 'POST', body: { version: consent.data!.version } });
                   await consent.refetch();
                 }}
               >
-                i agree
+                allow location for check-in
               </button>
+              <p className="text-sm leading-relaxed text-dim">
+                exact coordinates are erased after 90 days.{' '}
+                <Link href="/privacy" className="underline underline-offset-4">
+                  how we use location
+                </Link>
+                . rather not? ask an organiser to check you in, or scan the code at the door.
+              </p>
             </div>
           )}
 
@@ -232,41 +253,56 @@ export default function RunnerEventPage() {
                       {distance < 1000 ? Math.round(distance) : (distance / 1000).toFixed(1)}
                       <span className="ml-1 text-2xl">{distance < 1000 ? 'm' : 'km'}</span>
                     </p>
-                    <p className="mt-2 text-sm tracking-[0.12em] text-dim">
-                      from the check-in point · gps ±{Math.round(fix!.accuracy)} m
-                      {close ? ' · you are close, tap below' : ` · get within ${event.checkinRadiusM} m`}
+                    <p className="mt-3 text-[17px] font-medium">
+                      {vague
+                        ? `gps is too vague (±${Math.round(fix!.accuracy)} m). step into the open.`
+                        : tooFar
+                          ? `${toGo} m to go. get within ${event.checkinRadiusM} m of the start.`
+                          : inRange
+                            ? "you're in range. tap to check in."
+                            : 'checking where you are…'}
                     </p>
+                    <p className="mt-1 text-sm text-dim">from the check-in point · gps ±{Math.round(fix!.accuracy)} m</p>
                   </>
                 ) : (
-                  <p className="text-sm leading-relaxed tracking-[0.08em] text-dim">
-                    get within {event.checkinRadiusM} m of the check-in point and tap the button. your location is only
-                    used for this check-in.
+                  <p className="text-[17px] leading-relaxed">
+                    get within {event.checkinRadiusM} m of the start and tap the button. your location is only used for
+                    this check-in.
                   </p>
                 )}
               </div>
-              <button key={shake} className={`btn btn-solid ${shake ? 'shake' : ''}`} disabled={busy} onClick={checkIn}>
-                {busy ? 'locating…' : 'check me in'}
+              {/* Errors sit directly above the button so they are seen without scrolling. */}
+              {result && (
+                <p role="alert" className="notice bg-ink/40 text-left text-[15px] font-medium">
+                  {result.text}
+                </p>
+              )}
+              <button
+                key={shake}
+                className={`btn btn-lg w-full ${tooFar || vague ? 'btn-quiet btn-wait' : 'btn-solid'} ${shake ? 'shake' : ''}`}
+                disabled={busy || tooFar || vague}
+                onClick={checkIn}
+              >
+                {busy ? 'locating…' : tooFar ? 'get closer to check in' : vague ? 'waiting for better gps' : 'check me in'}
               </button>
-              <p className="text-xs leading-relaxed tracking-[0.08em] text-dim">
-                no gps or a weak signal? scan the code on the organiser's screen at the venue with your phone camera.
+              <p className="text-sm leading-relaxed text-dim">
+                gps playing up? scan the qr code on the organiser&apos;s screen at the door with your phone camera.
               </p>
               {perm === 'denied' && (
-                <p className="text-sm tracking-[0.06em]">location is blocked for this site. allow it in your browser settings.</p>
+                <p className="text-[15px] font-medium">location is blocked for this site. allow it in your browser settings.</p>
               )}
             </>
           )}
 
-          {result && (
-            <p role="alert" className="notice bg-ink/30 text-left font-medium">
+          {result && !(data.checkInOpen && (!consent.data || consent.data.consented)) && (
+            <p role="alert" className="notice bg-ink/40 text-left text-[15px] font-medium">
               {result.text}
             </p>
           )}
         </section>
       )}
 
-      <p className="text-center text-xs leading-relaxed tracking-[0.1em] text-dim">
-        on your phone? the lightning app can check you in automatically when you arrive.
-      </p>
+      <InstallApp className="btn btn-quiet mx-auto flex" label="add lightning to your home screen" />
     </div>
   );
 }
@@ -278,7 +314,7 @@ function ClanReveal({ clan, at, tz, celebrate }: { clan: ClanRefDto | null; at: 
         <h2 className="display text-[clamp(64px,18vw,150px)]">
           <GlitchText text="you're in" trigger={celebrate} onMount />
         </h2>
-        <p className="mt-3 tracking-[0.12em] text-dim">checked in {fmtDateTime(at, tz)}</p>
+        <p className="mt-3 tracking-[0.04em] text-dim">checked in {fmtDateTime(at, tz)}</p>
       </div>
       {clan ? (
         <div key={celebrate} className="reveal relative overflow-hidden rounded-[4px] border border-fg bg-pacer px-6 py-10 text-center">

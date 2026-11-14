@@ -33,7 +33,7 @@ export default function AccountPage() {
     <div className="mx-auto max-w-md space-y-10">
       <div>
         <h1 className="display text-[clamp(48px,12vw,96px)]">account</h1>
-        <p className="keep-case mt-3 text-sm tracking-[0.06em] text-dim">{me.data?.email}</p>
+        <p className="keep-case mt-3 text-sm tracking-[0.04em] text-dim">{me.data?.email}</p>
       </div>
       <Card title="change password">
         <form onSubmit={submit} className="space-y-5">

@@ -10,6 +10,7 @@ import { Bolt } from '@/components/bolt';
 import { LightningProvider, useLightning } from '@/components/lightning';
 import { GoogleSignIn, useSignInConfig } from '@/components/google-signin';
 import { LegalLinks } from '@/components/legal';
+import { InstallApp } from '@/components/install-app';
 
 type Side = 'runner' | 'organiser';
 
@@ -32,7 +33,7 @@ function Gate() {
       <div className="pt-7 text-center text-xl font-medium tracking-[0.28em]">lightning</div>
 
       <div className="fade-in relative z-10 flex w-full max-w-[340px] flex-1 flex-col justify-center py-12 text-center">
-        <Bolt className="mx-auto mb-10 h-[50px] w-[28px]" charging />
+        <Bolt className="mx-auto mb-8 h-[50px] w-[28px]" charging />
         <div role="tablist" aria-label="sign in as" className="mb-9 flex justify-center gap-1">
           {(['runner', 'organiser'] as const).map((s) => (
             <button
@@ -48,9 +49,10 @@ function Gate() {
           ))}
         </div>
         {side === 'runner' ? <RunnerForm /> : <OrganiserForm />}
-        <LegalLinks className="mt-8 flex justify-center gap-4 text-xs tracking-[0.2em] text-dim" />
+        <LegalLinks className="mt-6 flex justify-center gap-4 text-sm text-dim" />
+        <InstallApp className="btn btn-ghost mx-auto mt-1" label="install the app" />
         {side === 'organiser' && (
-          <Link href="/setup" className="mt-6 inline-block text-xs tracking-[0.2em] underline underline-offset-4">
+          <Link href="/setup" className="mt-6 inline-block text-sm tracking-[0.2em] underline underline-offset-4">
             owner setup
           </Link>
         )}
@@ -59,7 +61,7 @@ function Gate() {
       {/* Sits in the page flow (not absolutely positioned) so the whole word is always visible. */}
       <div
         aria-hidden
-        className="poster-word pointer-events-none shrink-0 pb-[max(2rem,calc(env(safe-area-inset-bottom)+1rem))] text-[clamp(110px,30vw,220px)] opacity-90"
+        className="poster-word pointer-events-none shrink-0 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))] text-[clamp(64px,18vw,200px)] opacity-90"
         style={{ lineHeight: 1 }}
       >
         run
@@ -94,7 +96,7 @@ function GoogleSection({ onNote }: { onNote?: (text: string | null) => void }) {
   return (
     <div>
       <GoogleSignIn clientId={config.data.googleClientId} onCredential={credential} onError={setError} />
-      <p className="mt-5 min-h-5 text-[15px] font-medium tracking-[0.1em]" role="alert">
+      <p className="mt-5 min-h-5 text-[15px] font-medium tracking-[0.04em]" role="alert">
         {error}
       </p>
     </div>
@@ -139,7 +141,7 @@ function OrganiserForm() {
   if (googleOn && !showPassword) {
     return (
       <div>
-        <p className="mb-6 text-sm leading-relaxed tracking-[0.08em] text-dim">use the google account for the email an admin added.</p>
+        <p className="mb-6 text-sm leading-relaxed tracking-[0.04em] text-dim">use the google account for the email an admin added.</p>
         <GoogleSection />
         <button type="button" className="btn btn-ghost mx-auto mt-2 block" onClick={() => setShowPassword(true)}>
           use a password instead
@@ -150,19 +152,19 @@ function OrganiserForm() {
 
   return (
     <form key={shake.key} onSubmit={submit} className={shake.className}>
-      <label className="sr-only" htmlFor="org-email">email</label>
-      <input id="org-email" className="field mx-auto block max-w-[260px] text-center text-lg" type="email" autoComplete="username" placeholder="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-      <label className="sr-only" htmlFor="org-password">password</label>
-      <input id="org-password" className="field mx-auto mt-3 block max-w-[260px] text-center text-lg" type="password" autoComplete="current-password" placeholder="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-      <button type="submit" disabled={busy} className="btn mx-auto mt-7 px-8 text-[13px] tracking-[0.26em]">
-        {busy ? 'entering…' : 'enter'}
+      <label className="field-label" htmlFor="org-email">email</label>
+      <input id="org-email" className="field block text-lg" type="email" autoComplete="username" placeholder="you@example.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      <label className="field-label mt-5" htmlFor="org-password">password</label>
+      <input id="org-password" className="field block text-lg" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+      <button type="submit" disabled={busy} className="btn btn-solid btn-lg mt-7 w-full">
+        {busy ? 'signing in…' : 'sign in'}
       </button>
       {googleOn && (
         <button type="button" className="btn btn-ghost mx-auto mt-3 block" onClick={() => setShowPassword(false)}>
           use google instead
         </button>
       )}
-      <p className="mt-7 min-h-5 text-[15px] font-medium tracking-[0.2em]" role="alert">
+      <p className="mt-5 min-h-5 text-[15px] font-medium" role="alert">
         {error}
       </p>
     </form>
@@ -225,7 +227,7 @@ function RunnerForm() {
   if (googleOn && !codesOn) {
     return (
       <div>
-        <p className="mb-6 text-sm leading-relaxed tracking-[0.08em] text-dim">use the google account for the email you registered with.</p>
+        <p className="mb-6 text-sm leading-relaxed tracking-[0.04em] text-dim">use the google account for the email you registered with.</p>
         <GoogleSection />
       </div>
     );
@@ -236,43 +238,43 @@ function RunnerForm() {
       {googleOn && (
         <>
           <GoogleSection />
-          <p className="mb-4 text-xs tracking-[0.2em] text-dim">or get a code by email</p>
+          <p className="mb-4 text-sm tracking-[0.2em] text-dim">or get a code by email</p>
         </>
       )}
-      <p className="mb-6 text-sm leading-relaxed tracking-[0.08em] text-dim">use the email you registered with on the google form.</p>
-      <label className="sr-only" htmlFor="runner-email">email</label>
-      <input id="runner-email" className="field mx-auto block max-w-[260px] text-center text-lg" type="email" autoComplete="email" placeholder="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-      <button type="submit" disabled={busy} className="btn mx-auto mt-7 px-8 text-[13px] tracking-[0.26em]">
+      <p className="mb-6 text-[15px] leading-relaxed text-dim">use the email you registered with on the google form. we&apos;ll send a 6-digit code.</p>
+      <label className="field-label" htmlFor="runner-email">email</label>
+      <input id="runner-email" className="field block text-lg" type="email" autoComplete="email" placeholder="you@example.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      <button type="submit" disabled={busy} className="btn btn-solid btn-lg mt-7 w-full">
         {busy ? 'sending…' : 'send my code'}
       </button>
-      <p className="mt-7 min-h-5 text-[15px] font-medium tracking-[0.2em]" role="alert">
+      <p className="mt-5 min-h-5 text-[15px] font-medium" role="alert">
         {error}
       </p>
     </form>
   ) : (
     <form key={shake.key} onSubmit={verify} className={shake.className}>
-      <p className="mb-6 text-sm leading-relaxed tracking-[0.08em] text-dim" aria-live="polite">
+      <p className="mb-6 text-sm leading-relaxed tracking-[0.04em] text-dim" aria-live="polite">
         {note}
       </p>
-      <label className="sr-only" htmlFor="runner-code">6-digit code</label>
+      <label className="field-label text-center" htmlFor="runner-code">6-digit code</label>
       <input
         id="runner-code"
         className="field mx-auto block max-w-[220px] text-center text-3xl tracking-[0.4em]"
         inputMode="numeric"
         autoComplete="one-time-code"
         maxLength={6}
-        placeholder="code"
+        placeholder="000000"
         required
         value={code}
         onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
       />
-      <button type="submit" disabled={busy || code.length !== 6} className="btn btn-solid mx-auto mt-7">
+      <button type="submit" disabled={busy || code.length !== 6} className="btn btn-solid btn-lg mt-7 w-full">
         {busy ? 'checking…' : "i'm in"}
       </button>
       <button type="button" className="btn btn-ghost mx-auto mt-3 block" onClick={() => (setStep('email'), setCode(''), setError(null))}>
         use a different email
       </button>
-      <p className="mt-5 min-h-5 text-[15px] font-medium tracking-[0.2em]" role="alert">
+      <p className="mt-5 min-h-5 text-[15px] font-medium" role="alert">
         {error}
       </p>
     </form>

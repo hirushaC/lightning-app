@@ -57,7 +57,7 @@ export function EffectsToggle({ className }: { className?: string }) {
   const on = useEffectsEnabled();
   return (
     <button type="button" role="switch" aria-checked={on} onClick={() => setEffectsEnabled(!on)} className={className ?? 'btn btn-ghost btn-sm'}>
-      effects {on ? 'on' : 'off'}
+      animations {on ? 'on' : 'off'}
     </button>
   );
 }

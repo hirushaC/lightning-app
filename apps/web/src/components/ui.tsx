@@ -33,7 +33,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
     <label className="block space-y-1">
       <span className="label block">{label}</span>
       {children}
-      {hint && <span className="block text-xs leading-relaxed tracking-[0.06em] text-dim">{hint}</span>}
+      {hint && <span className="block text-sm leading-relaxed tracking-[0.04em] text-dim">{hint}</span>}
     </label>
   );
 }
@@ -72,7 +72,7 @@ export function Stat({ label, value, sub }: { label: string; value: ReactNode; s
     <div className="border-b border-line pb-4">
       <div className="label">{label}</div>
       <div className="mt-2 text-4xl font-medium leading-none tabular-nums sm:text-5xl">{value}</div>
-      {sub && <div className="mt-2 text-xs tracking-[0.12em] text-dim">{sub}</div>}
+      {sub && <div className="mt-2 text-sm tracking-[0.04em] text-dim">{sub}</div>}
     </div>
   );
 }

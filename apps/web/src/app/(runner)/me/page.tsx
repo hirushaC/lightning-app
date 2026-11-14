@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { MyEventDto } from '@lightning/shared';
 import { api, errorMessage } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
+import { InstallApp } from '@/components/install-app';
 import { useMe } from '@/lib/queries';
 import { Badge } from '@/components/ui';
 import { GlitchText } from '@/components/glitch';
@@ -52,7 +53,7 @@ function MyData() {
   return (
     <section className="panel space-y-4">
       <span className="panel-legend">my data</span>
-      <p className="text-sm leading-relaxed tracking-[0.06em] text-dim">
+      <p className="text-sm leading-relaxed tracking-[0.04em] text-dim">
         download a copy of everything we hold about you, or delete your account. deleting anonymises your registrations; event
         totals stay.
       </p>
@@ -61,7 +62,7 @@ function MyData() {
           download my data
         </button>
         <button className="btn btn-danger btn-sm" disabled={busy} onClick={remove}>
-          delete my account
+          delete my account…
         </button>
       </div>
       {error && <p role="alert" className="text-sm font-medium">{error}</p>}
@@ -85,7 +86,7 @@ export default function RunnerHome() {
         <h1 className="display mt-3 text-[clamp(56px,15vw,120px)]">
           <GlitchText text="your runs" onMount />
         </h1>
-        <p className="keep-case mt-3 text-sm tracking-[0.06em] text-dim">{me.data?.email}</p>
+        <p className="keep-case mt-3 text-sm tracking-[0.04em] text-dim">{me.data?.email}</p>
       </div>
 
       {events.isLoading && <p className="heading text-center text-sm">loading</p>}
@@ -99,27 +100,30 @@ export default function RunnerHome() {
         <ul className="rows">
           {events.data.map((e) => (
             <li key={e.event.id} className="strip">
-              <Link href={`/me/${e.event.id}`} className="grid grid-cols-[1fr_auto] items-center gap-5 px-1 py-5">
-                <span className="min-w-0">
-                  <span className="keep-case block truncate text-[22px] font-medium tracking-[0.05em]">{e.event.name}</span>
-                  <span className="mt-1 block truncate text-sm tracking-[0.06em] text-dim">
-                    {e.event.venueName ?? 'venue tba'} · {fmtDateTime(e.event.checkinOpensAt, e.event.timezone)}
-                  </span>
+              {/* The full title always shows; the status sits under it instead of squeezing it. */}
+              <Link href={`/me/${e.event.id}`} className="block px-1 py-5">
+                <span className="keep-case block text-[22px] font-medium leading-tight">{e.event.name}</span>
+                <span className="mt-1 block text-[15px] text-dim">
+                  <span className="keep-case">{e.event.venueName ?? 'venue tba'}</span> · {fmtDateTime(e.event.checkinOpensAt, e.event.timezone)}
                 </span>
-                {e.checkIn ? (
-                  <Badge on color={e.clan?.color}>
-                    {e.clan ? e.clan.name : 'checked in'}
-                  </Badge>
-                ) : e.checkInOpen ? (
-                  <Badge>check-in open</Badge>
-                ) : (
-                  <Badge>{e.event.status === 'closed' ? 'closed' : 'not open yet'}</Badge>
-                )}
+                <span className="mt-3 flex items-center gap-3">
+                  {e.checkIn ? (
+                    <Badge color={e.clan?.color}>
+                      <span aria-hidden>✓</span> {e.clan ? `in · ${e.clan.name}` : 'checked in'}
+                    </Badge>
+                  ) : e.checkInOpen ? (
+                    <Badge on>check-in open · tap to check in</Badge>
+                  ) : (
+                    <Badge>{e.event.status === 'closed' ? 'closed' : 'not open yet'}</Badge>
+                  )}
+                </span>
               </Link>
             </li>
           ))}
         </ul>
       )}
+
+      <InstallApp className="btn btn-quiet mx-auto flex" label="add lightning to your home screen" />
 
       <MyData />
     </div>
