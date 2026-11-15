@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '@lightning/shared';
 import { api, errorMessage } from '@/lib/api';
 import { keys } from '@/lib/queries';
 import { Bolt } from '@/components/bolt';
@@ -71,7 +72,7 @@ function Gate() {
 }
 
 /** Google button plus the server round trip; sends staff to the dashboard and runners to their portal. */
-function GoogleSection({ onNote }: { onNote?: (text: string | null) => void }) {
+function GoogleSection({ side, onNote }: { side: Side; onNote?: (text: string | null) => void }) {
   const router = useRouter();
   const qc = useQueryClient();
   const strike = useLightning();
@@ -89,7 +90,12 @@ function GoogleSection({ onNote }: { onNote?: (text: string | null) => void }) {
       await qc.invalidateQueries({ queryKey: keys.me });
       setTimeout(() => router.replace(r.user.role === 'participant' ? '/me' : '/events'), 450);
     } catch (err) {
-      setError(errorMessage(err));
+      // The server does not know which tab was used; say the right thing for an organiser.
+      if (side === 'organiser' && err instanceof ApiError && err.code === 'not_registered') {
+        setError("this google account isn't an organiser yet. ask an admin to add it on the organisers page.");
+      } else {
+        setError(errorMessage(err));
+      }
     }
   }
 
@@ -142,7 +148,7 @@ function OrganiserForm() {
     return (
       <div>
         <p className="mb-6 text-sm leading-relaxed tracking-[0.04em] text-dim">use the google account for the email an admin added.</p>
-        <GoogleSection />
+        <GoogleSection side="organiser" />
         <button type="button" className="btn btn-ghost mx-auto mt-2 block" onClick={() => setShowPassword(true)}>
           use a password instead
         </button>
@@ -228,7 +234,7 @@ function RunnerForm() {
     return (
       <div>
         <p className="mb-6 text-sm leading-relaxed tracking-[0.04em] text-dim">use the google account for the email you registered with.</p>
-        <GoogleSection />
+        <GoogleSection side="runner" />
       </div>
     );
   }
@@ -237,7 +243,7 @@ function RunnerForm() {
     <form key={shake.key} onSubmit={request} className={shake.className}>
       {googleOn && (
         <>
-          <GoogleSection />
+          <GoogleSection side="runner" />
           <p className="mb-4 text-sm tracking-[0.2em] text-dim">or get a code by email</p>
         </>
       )}

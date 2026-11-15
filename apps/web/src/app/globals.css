@@ -683,6 +683,25 @@ body::before {
   user-select: none;
 }
 
+/*
+ * Google's sign-in button lives in a light-themed frame. The page is color-scheme: dark, and when the
+ * frame's scheme and its embedding element's scheme differ, Safari and Chrome paint an opaque white
+ * box behind the frame. Declaring light on the frame itself keeps it transparent. As a fallback for
+ * any browser that still paints it, the frame is clipped to a pill so it can never show as a box.
+ */
+.google-pill {
+  display: inline-flex;
+  border-radius: 999px;
+  overflow: hidden;
+  isolation: isolate;
+  color-scheme: light;
+}
+.google-pill iframe {
+  display: block;
+  color-scheme: light !important;
+  background: transparent !important;
+}
+
 /* A clan dot inside a filled (cream) pill needs a dark edge to stay visible. */
 .pill-on .dot {
   border-color: var(--color-ink);
