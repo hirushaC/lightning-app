@@ -3,9 +3,38 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { IMPORT_MAX_ROWS, type ImportResultDto, type OrganizerImportInput } from '@lightning/shared';
 import { api, errorMessage } from '@/lib/api';
+import { EMAIL_RE } from '@/lib/csv';
+import { CsvImport, type ImportField } from '@/components/csv-import';
 import { useMe } from '@/lib/queries';
 import { Badge, Button, Card, ErrorText, Field, Input, Select } from '@/components/ui';
+
+type OrganiserImportRow = OrganizerImportInput['rows'][number];
+
+const ORGANISER_FIELDS: ImportField[] = [
+  { key: 'email', label: 'email', required: true, guess: /e ?mail/ },
+  { key: 'name', label: 'name', guess: /name/ },
+  { key: 'role', label: 'role', guess: /role|access|admin|type/ },
+];
+
+function buildOrganiser(v: Record<string, string>): { ok: OrganiserImportRow } | { error: string } {
+  const email = v.email!.trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) return { error: email ? `"${email}" is not an email address` : 'no email' };
+  const r = v.role!.trim().toLowerCase();
+  // Anything that says admin is an admin; everything else, including blank, is an organiser.
+  const role = /admin|owner|everything/.test(r) ? 'admin' : 'organizer';
+  return { ok: { email, name: v.name!.trim() || null, role } };
+}
+
+const ORGANISER_TEMPLATE = {
+  name: 'lightning-organisers.csv',
+  rows: [
+    ['email', 'name', 'role'],
+    ['marshal@example.com', 'Nimal Silva', 'organiser'],
+    ['co-founder@example.com', 'Dilani Perera', 'admin'],
+  ],
+};
 
 interface OrganiserRow {
   id: string;
@@ -59,7 +88,8 @@ export default function OrganisersPage() {
         </Link>
         <h1 className="display mt-3 text-[clamp(40px,9vw,96px)]">organisers</h1>
         <p className="mt-3 max-w-xl text-sm leading-relaxed tracking-[0.04em] text-dim">
-          people you add here can sign in with the google account for their email address. add them to an event from that event&apos;s settings.
+          people you add here can sign in with the google account for their email. admins see every event. organisers see the
+          events they are added to, from that event&apos;s settings.
         </p>
       </div>
 
@@ -95,8 +125,28 @@ export default function OrganisersPage() {
         </form>
       </Card>
 
+      <Card title="import from a csv">
+        <CsvImport
+          fields={ORGANISER_FIELDS}
+          build={buildOrganiser}
+          noun="organiser"
+          maxRows={Math.min(500, IMPORT_MAX_ROWS)}
+          template={ORGANISER_TEMPLATE}
+          onImport={async (rows) => {
+            const r = await api<ImportResultDto>('/admin/organizers/import', { method: 'POST', body: { rows } });
+            await qc.invalidateQueries({ queryKey: ['organisers'] });
+            return r;
+          }}
+        />
+        <p className="mt-5 text-sm leading-relaxed text-dim">
+          role can be &quot;organiser&quot; or &quot;admin&quot;; blank means organiser. existing admins are never downgraded.
+          runners on the list get dashboard access.
+        </p>
+      </Card>
+
       <ErrorText>{error}</ErrorText>
 
+      <h2 className="heading text-sm">{list.data?.length ?? 0} people with dashboard access</h2>
       <ul className="rows">
         {list.data?.map((o) => (
           <li key={o.id} className="flex flex-col gap-3 px-1 py-4 sm:flex-row sm:items-center sm:justify-between">

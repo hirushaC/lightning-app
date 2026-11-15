@@ -3,7 +3,9 @@
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AssignmentHistoryDto, ClanDto, ParticipantDto } from '@lightning/shared';
+import { IMPORT_MAX_ROWS, type AssignmentHistoryDto, type ClanDto, type ImportResultDto, type ParticipantDto, type ParticipantImportInput } from '@lightning/shared';
+import { EMAIL_RE } from '@/lib/csv';
+import { CsvImport, type ImportField } from '@/components/csv-import';
 import { api, errorMessage } from '@/lib/api';
 import { fmtClock, fmtDateTime } from '@/lib/format';
 import { useClans, useEvent, useParticipants } from '@/lib/queries';
@@ -72,10 +74,10 @@ export default function ParticipantsPage() {
           ))}
         </Select>
         <Button className="col-span-2 sm:col-span-1" variant={adding ? 'ghost' : 'secondary'} onClick={() => setAdding((v) => !v)}>
-          {adding ? 'close' : 'add a runner'}
+          {adding ? 'close' : 'add runners'}
         </Button>
       </div>
-      {adding && <AddParticipant eventId={eventId} onDone={() => (setAdding(false), void refresh())} />}
+      {adding && <AddRunners eventId={eventId} onDone={() => void refresh()} />}
 
       <ErrorText>{error}</ErrorText>
 
@@ -151,30 +153,125 @@ export default function ParticipantsPage() {
   );
 }
 
+type RunnerImportRow = ParticipantImportInput['rows'][number];
+
+const RUNNER_FIELDS: ImportField[] = [
+  { key: 'email', label: 'email', required: true, guess: /e ?mail/ },
+  { key: 'fullName', label: 'full name', guess: /^(full )?name$|full name|your name|participant|runner name/ },
+  { key: 'firstName', label: 'first name', guess: /first|given/ },
+  { key: 'lastName', label: 'last name', guess: /last|surname|family/ },
+  { key: 'phone', label: 'phone', guess: /phone|mobile|contact|whatsapp|tel/ },
+];
+
+function buildRunner(v: Record<string, string>, extra: Record<string, string>): { ok: RunnerImportRow } | { error: string } {
+  const email = v.email!.trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) return { error: email ? `"${email}" is not an email address` : 'no email' };
+  // Forms often split the name in two; join them when there is no single name column.
+  const fullName = (v.fullName!.trim() || `${v.firstName!.trim()} ${v.lastName!.trim()}`.trim()).slice(0, 200);
+  if (!fullName) return { error: 'no name' };
+  // Google Forms adds a timestamp column; it is not an answer worth keeping.
+  const formData = Object.fromEntries(
+    Object.entries(extra)
+      .filter(([k]) => !/^timestamp$/i.test(k))
+      .map(([k, val]) => [k.slice(0, 200), val.slice(0, 2000)]),
+  );
+  return { ok: { email, fullName, phone: v.phone!.trim().slice(0, 50) || null, formData } };
+}
+
+const RUNNER_NEEDS = [
+  { text: 'email', met: (m: (k: string) => boolean) => m('email') },
+  { text: 'a name (full name, or first name)', met: (m: (k: string) => boolean) => m('fullName') || m('firstName') },
+];
+
+const RUNNER_TEMPLATE = {
+  name: 'lightning-runners.csv',
+  rows: [
+    ['email', 'full name', 'phone', 'distance'],
+    ['amal@example.com', 'Amal Perera', '+94 77 123 4567', '10k'],
+    ['dilani@example.com', 'Dilani Jayasinghe', '', '5k'],
+  ],
+};
+
+/** Add one runner by hand, or many from a CSV export of the registration form. */
+function AddRunners({ eventId, onDone }: { eventId: string; onDone: () => void }) {
+  const [mode, setMode] = useState<'one' | 'csv'>('one');
+  return (
+    <section className="panel space-y-6">
+      <h2 className="panel-legend">add runners</h2>
+      <div role="tablist" aria-label="how to add" className="tabs">
+        {(
+          [
+            ['one', 'one person'],
+            ['csv', 'import a csv'],
+          ] as const
+        ).map(([m, label]) => (
+          <button key={m} role="tab" aria-selected={mode === m} aria-current={mode === m ? 'page' : undefined} className="tab" onClick={() => setMode(m)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {mode === 'one' ? (
+        <AddParticipant eventId={eventId} onDone={onDone} />
+      ) : (
+        <CsvImport
+          fields={RUNNER_FIELDS}
+          build={buildRunner}
+          noun="runner"
+          needs={RUNNER_NEEDS}
+          maxRows={IMPORT_MAX_ROWS}
+          template={RUNNER_TEMPLATE}
+          onImport={async (rows) => {
+            const r = await api<ImportResultDto>(`/events/${eventId}/participants/import`, { method: 'POST', body: { rows } });
+            onDone();
+            return r;
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
 function AddParticipant({ eventId, onDone }: { eventId: string; onDone: () => void }) {
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [added, setAdded] = useState<string | null>(null);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    setError(null);
     try {
-      await api(`/events/${eventId}/participants`, { method: 'POST', body: { email, fullName } });
+      await api(`/events/${eventId}/participants`, { method: 'POST', body: { email, fullName, phone: phone || null } });
+      // Clear the form so the next person can be added straight away.
+      setAdded(fullName);
+      setEmail('');
+      setFullName('');
+      setPhone('');
       onDone();
     } catch (err) {
       setError(errorMessage(err));
     }
   }
   return (
-    <form onSubmit={submit} className="panel grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-      <span className="panel-legend">add participant</span>
+    <form onSubmit={submit} className="grid gap-4 sm:grid-cols-[1fr_1fr_10rem_auto] sm:items-end">
       <Field label="full name">
-        <Input required value={fullName} onChange={(e) => setFullName(e.target.value)} />
+        <Input required className="keep-case" value={fullName} onChange={(e) => setFullName(e.target.value)} />
       </Field>
       <Field label="email">
-        <Input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Input required type="email" className="keep-case" value={email} onChange={(e) => setEmail(e.target.value)} />
       </Field>
-      <Button type="submit">add</Button>
-      <div className="sm:col-span-3">
+      <Field label="phone (optional)">
+        <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+      </Field>
+      <Button type="submit" variant="solid">
+        add
+      </Button>
+      <div className="sm:col-span-4">
+        {added && !error && (
+          <p role="status" className="keep-case text-[15px]">
+            <span aria-hidden>✓ </span>added {added}. add another, or close.
+          </p>
+        )}
         <ErrorText>{error}</ErrorText>
       </div>
     </form>

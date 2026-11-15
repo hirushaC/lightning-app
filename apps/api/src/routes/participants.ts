@@ -6,6 +6,8 @@ import {
   participantCreateSchema,
   participantUpdateSchema,
   type AssignmentHistoryDto,
+  participantImportSchema,
+  type ImportResultDto,
 } from '@lightning/shared';
 import type { AppContext } from '../context';
 import { clanAssignmentHistory, clans, participants, users } from '../db/schema';
@@ -57,6 +59,42 @@ export async function participantRoutes(app: FastifyInstance, ctx: AppContext) {
     await markExportDirty(ctx.db, event.id);
     await notifyLive(ctx.db, { type: 'participants_changed', eventId: event.id });
     return reply.status(201).send({ participant: await loadParticipant(event.id, row.id) });
+  });
+
+  /**
+   * Bulk add from a CSV the organiser uploaded. New emails are added; emails already registered for
+   * the event are left untouched, so re-importing the same file is safe.
+   */
+  app.post<EventParams>('/events/:eventId/participants/import', { bodyLimit: 3 * 1024 * 1024 }, async (req): Promise<ImportResultDto> => {
+    const event = await access(req, req.params.eventId);
+    const { rows } = parse(participantImportSchema, req.body);
+    const seen = new Set<string>();
+    const unique = rows.filter((r) => (seen.has(r.email) ? false : (seen.add(r.email), true)));
+    let added = 0;
+    await ctx.db.transaction(async (tx) => {
+      for (let i = 0; i < unique.length; i += 500) {
+        const inserted = await tx
+          .insert(participants)
+          .values(
+            unique.slice(i, i + 500).map((r) => ({
+              eventId: event.id,
+              email: r.email,
+              fullName: r.fullName,
+              phone: r.phone ?? null,
+              formData: r.formData ?? {},
+              source: 'manual' as const,
+            })),
+          )
+          .onConflictDoNothing()
+          .returning({ id: participants.id });
+        added += inserted.length;
+      }
+    });
+    if (added) {
+      await markExportDirty(ctx.db, event.id);
+      await notifyLive(ctx.db, { type: 'participants_changed', eventId: event.id });
+    }
+    return { added, existing: unique.length - added, duplicates: rows.length - unique.length };
   });
 
   app.get<PParams>('/events/:eventId/participants/:participantId', async (req) => {

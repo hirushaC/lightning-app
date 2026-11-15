@@ -17,6 +17,7 @@ interface Entry {
 
 const LABELS: Record<string, string> = {
   'POST /events/:eventId/participants': 'added a participant',
+  'POST /events/:eventId/participants/import': 'imported runners from a csv',
   'PATCH /events/:eventId/participants/:participantId': 'edited a participant',
   'DELETE /events/:eventId/participants/:participantId': 'deleted a participant',
   'POST /events/:eventId/participants/:participantId/check-in': 'checked someone in by hand',

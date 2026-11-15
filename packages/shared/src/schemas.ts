@@ -93,6 +93,45 @@ export const participantCreateSchema = z.object({
 });
 export const participantUpdateSchema = participantCreateSchema.partial();
 
+/** Most rows one CSV import may carry. Larger lists go in several files. */
+export const IMPORT_MAX_ROWS = 5000;
+
+/** Bulk add from a CSV file. Extra columns are kept as the runner's form answers. */
+export const participantImportSchema = z.object({
+  rows: z
+    .array(
+      participantCreateSchema.extend({
+        formData: z.record(z.string().max(200), z.string().max(2000)).optional(),
+      }),
+    )
+    .min(1)
+    .max(IMPORT_MAX_ROWS),
+});
+export type ParticipantImportInput = z.input<typeof participantImportSchema>;
+
+export interface ImportResultDto {
+  /** New records created. */
+  added: number;
+  /** Already there (same email), left as they were or, for organisers, given the new role. */
+  existing: number;
+  /** Rows dropped because the same email appeared earlier in the file. */
+  duplicates: number;
+}
+
+export const organizerImportSchema = z.object({
+  rows: z
+    .array(
+      z.object({
+        email,
+        name: z.string().trim().max(200).nullish(),
+        role: z.enum(['organizer', 'admin']).default('organizer'),
+      }),
+    )
+    .min(1)
+    .max(500),
+});
+export type OrganizerImportInput = z.input<typeof organizerImportSchema>;
+
 export const clanAssignSchema = z.object({
   clanId: z.uuid().nullable(),
   reason: z.string().max(500).nullish(),

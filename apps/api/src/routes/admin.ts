@@ -1,6 +1,7 @@
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { organizerImportSchema, type ImportResultDto } from '@lightning/shared';
 import type { AppContext } from '../context';
 import { refreshTokens, users } from '../db/schema';
 import { badRequest, forbidden, notFound } from '../errors';
@@ -50,6 +51,30 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext) {
       await ctx.db.insert(users).values({ email: body.email, name: body.name ?? null, role: body.role });
     }
     return reply.status(204).send();
+  });
+
+  /** Bulk add organisers from a CSV. Same rules as adding one: runners are promoted, admins never downgraded. */
+  app.post('/admin/organizers/import', async (req): Promise<ImportResultDto> => {
+    requireAdmin(req);
+    const { rows } = parse(organizerImportSchema, req.body);
+    const seen = new Set<string>();
+    const unique = rows.filter((r) => (seen.has(r.email) ? false : (seen.add(r.email), true)));
+    let added = 0;
+    await ctx.db.transaction(async (tx) => {
+      const found = await tx.query.users.findMany({ where: inArray(users.email, unique.map((r) => r.email)) });
+      const byEmail = new Map(found.map((u) => [u.email, u]));
+      for (const r of unique) {
+        const existing = byEmail.get(r.email);
+        if (!existing) {
+          await tx.insert(users).values({ email: r.email, name: r.name ?? null, role: r.role });
+          added++;
+        } else {
+          const role = existing.role === 'admin' ? 'admin' : r.role;
+          await tx.update(users).set({ role, name: existing.name ?? r.name ?? null }).where(eq(users.id, existing.id));
+        }
+      }
+    });
+    return { added, existing: unique.length - added, duplicates: rows.length - unique.length };
   });
 
   app.patch<{ Params: { userId: string } }>('/admin/organizers/:userId', async (req, reply) => {
